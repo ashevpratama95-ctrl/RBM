@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#f3f6fb" />
+<title>RBM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+<style>
+:root{
+  --bg:#f3f6fb;--sf:#fff;--sf2:#f1f5fb;--ink:#0f1b33;--ink2:#34405a;--mut:#5f6b85;--line:#e3e9f3;
+  --acc:#007bff;--accs:#e6f3ff;--grad:linear-gradient(135deg,#0066ff 0%,#008cff 48%,#19c2ff 100%);
+  --gs:0 12px 24px -12px rgba(0,123,255,.72);
+  --ok:#12a57a;--oks:#e3f6ef;--dg:#e0424a;--dgs:#fff0f0;--warn:#d98a06;
+  --sh:0 2px 6px rgba(15,27,51,.05),0 16px 36px -16px rgba(15,27,51,.28);--shl:0 30px 70px -24px rgba(15,27,51,.45);
+  --sheet:66dvh;color-scheme:light
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input{font-family:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.icon{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle;pointer-events:none;transition:transform .25s}
+.icon.loading{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Splash */
+#splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;background:radial-gradient(55% 40% at 50% 38%,rgba(25,194,255,.20),transparent 70%),#fff;transition:opacity .35s,visibility .35s}
+#splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+#splash h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.03em}
+.sub{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.logo{width:80px;height:80px;border-radius:26px;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 22px 44px -16px rgba(0,123,255,.78)}
+.logo .icon{fill:currentColor;stroke:none}
+.sl{width:120px;height:4px;border-radius:4px;background:#e4ebf7;overflow:hidden}.sl i{display:block;width:40%;height:100%;border-radius:4px;background:var(--grad);animation:sl 1.1s ease-in-out infinite}
+@keyframes sl{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+
+#map{position:fixed;inset:0;background:#e8eef6}
+.mf{display:flex;align-items:center;justify-content:center;height:100%;padding:20px;text-align:center;color:var(--mut);font-size:13px;line-height:1.6}
+.maplibregl-ctrl-top-right{top:calc(76px + env(safe-area-inset-top))}
+.maplibregl-ctrl-group{border-radius:14px!important;overflow:hidden;box-shadow:var(--sh)!important}
+.maplibregl-ctrl-group button{width:40px;height:40px}
+.maplibregl-popup-content{font-family:inherit;font-size:13px;padding:13px 15px;border-radius:16px;box-shadow:var(--sh)}
+.maplibregl-popup-close-button{font-size:18px;width:26px;height:26px;right:4px;top:4px;border-radius:8px}
+.pc{cursor:pointer}
+
+/* Top bar mengambang */
+#topbar{position:fixed;z-index:8;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:20px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid #fff;box-shadow:var(--sh)}
+.trig{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;text-align:left}
+.tk{min-width:0;display:flex;flex-direction:column}
+.tk small{font-size:11.5px;font-weight:600;color:var(--mut)}
+#wilLbl{font-size:16px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trig>.icon{font-size:16px;color:var(--acc);margin-top:14px}
+
+/* Sheet / panel */
+#sidebar{position:fixed;z-index:10;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);box-shadow:var(--shl)}
+body.hide-sidebar #sidebar{display:none}
+#fab{width:42px;height:42px;flex-shrink:0;padding:0;border:0;border-radius:14px;background:var(--grad);color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:var(--gs)}
+#btnToggle{position:fixed;z-index:9;width:40px;height:40px;padding:0;border:0;border-radius:14px;background:#fff;color:var(--ink);box-shadow:var(--sh)}
+#btnToggle span{display:flex;align-items:center;justify-content:center}#btnToggle .icon{font-size:20px;color:var(--acc)}
+#btnToggle .t2,body.hide-sidebar #btnToggle .t1{display:none}body.hide-sidebar #btnToggle .t2{display:flex}
+@media(max-width:767px){
+  #sidebar{left:0;right:0;bottom:0;height:var(--sheet);border-radius:28px 28px 0 0}
+  #btnToggle{right:16px;bottom:calc(var(--sheet) + 14px)}
+}
+@media(min-width:768px){
+  #sidebar{top:16px;left:16px;bottom:16px;width:410px;border-radius:28px;border:1px solid #fff}
+  #topbar{left:442px;right:auto;width:360px;top:16px}body.hide-sidebar #topbar{left:16px}
+  .maplibregl-ctrl-top-right{top:6px}
+  #btnToggle{right:24px;bottom:28px}
+}
+
+/* Kepala sheet */
+.ph{padding:10px 16px 0}
+#rute{padding-top:6px}
+@media(max-width:767px){.ph{padding-top:24px}.ph:before{content:'';position:absolute;top:10px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:#cdd5e3}}
+#prog{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:18px;background:var(--grad);color:#fff;box-shadow:0 12px 22px -16px rgba(0,123,255,.88)}
+
+.ring{position:relative;width:42px;height:42px;flex-shrink:0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
+.ring .tr{stroke:rgba(255,255,255,.25)}.ring #pRing{stroke:#fff;stroke-dasharray:150.8;stroke-dashoffset:150.8;transition:stroke-dashoffset .5s}
+#pPct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.pinfo{flex:1;min-width:0;position:relative;z-index:1}
+
+#pTxt{font-size:12px;font-weight:600;color:rgba(255,255,255,.85)}#pTxt b{font-size:17px;font-weight:800;letter-spacing:-.02em;color:#fff}
+#pSub{margin-top:1px;font-size:11px;font-weight:600;line-height:1.3;color:rgba(255,255,255,.85)}
+.rst{position:relative;z-index:1;align-self:center;height:26px;padding:0 10px;border:0;border-radius:9px;background:rgba(255,255,255,.2);color:#fff;font-size:11px;font-weight:700}
+
+.tb{position:sticky;top:0;z-index:20;padding:12px 16px 10px;background:rgba(243,246,251,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sr{display:flex;gap:8px}
+.sch{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:0 14px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.sch:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px var(--accs)}.sch .icon{font-size:17px;color:var(--mut)}
+.sch input{flex:1;min-width:0;height:46px;border:0;outline:0;background:none;font-size:14px;font-weight:600}
+.sch input::placeholder{color:#97a2b8;font-weight:500}
+.tl{width:46px;height:46px;flex-shrink:0;padding:0;border:1px solid var(--line);border-radius:16px;background:#fff;color:var(--acc);font-size:19px;display:flex;align-items:center;justify-content:center}
+.tl:disabled{opacity:.4}.tl.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:var(--gs)}
+
+/* Daftar: timeline rute */
+.sc{padding:0 0 calc(110px + env(safe-area-inset-bottom))}
+#status{padding:0 18px;font-size:12px;font-weight:600;color:var(--mut)}
+#status span{display:inline-flex;align-items:center;gap:6px}#status span:before{content:'';width:6px;height:6px;border-radius:50%;background:#b3bdd0}
+#status.s-ok span:before{background:var(--ok)}#status.s-warn span:before{background:var(--warn)}#status.s-error{color:var(--dg)}#status.s-error span:before{background:var(--dg)}
+.wh{display:flex;align-items:center;gap:9px;padding:18px 18px 10px;font-size:15px;font-weight:800;letter-spacing:-.015em}
+.wh .dot{width:12px;height:12px;border-radius:4px}.wh em{margin-left:auto;font-size:12px;font-weight:600;font-style:normal;color:var(--mut)}
+.wh.dg{color:var(--dg)}.wh .icon{font-size:16px}
+.card{--c:#111;position:relative;display:grid;grid-template-columns:minmax(0,1fr);padding:0 16px 10px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 76px}
+.card:focus-visible{outline:none}.card:focus-visible .box{outline:2px solid var(--acc);outline-offset:2px}
+.box{min-width:0;padding:0 12px 0 15px;border:1px solid var(--line);border-radius:20px;background:#fff;box-shadow:0 8px 20px -18px rgba(15,27,51,.5);transition:border-color .2s,box-shadow .2s}
+.card.open .box{border-color:#91c7ff;box-shadow:0 0 0 4px rgba(0,123,255,.12),0 20px 36px -20px rgba(0,123,255,.48)}
+.ch{display:flex;align-items:center;gap:10px;min-height:66px}
+.who{flex:1;min-width:0;padding:12px 0}
+h4{margin:0;font-size:15px;font-weight:800;letter-spacing:-.02em;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs{display:block;margin-top:4px;font-size:12.5px;font-weight:500;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{font-size:18px;color:#9aa6bd}.card.open .chev{transform:rotate(180deg);color:var(--acc)}
+.card.done h4{color:var(--mut);text-decoration:line-through;text-decoration-color:#c3cad8}
+.card.open h4,.card.open .cs{white-space:normal}
+.more{display:none;padding:0 0 12px}.card.open .more{display:block}
+.ig{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.ir{min-width:0;display:flex;flex-direction:column;gap:3px;padding:9px 10px;border-radius:13px;background:var(--sf2)}
+.ir b{font-size:11px;font-weight:600;color:var(--mut)}.ir span{font-size:12.5px;font-weight:800;word-break:break-word}
+.ca{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ib{height:58px;padding:0;border:1px solid var(--line);border-radius:15px;background:#fff;color:var(--acc);font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none}
+.ib span{font-size:11px;font-weight:700;color:var(--ink2)}.ib:disabled{opacity:.35}
+.ib.nav{background:var(--grad);border-color:transparent;color:#fff;box-shadow:var(--gs)}.ib.nav span{color:#fff}
+.ib.on{background:var(--ok);border-color:var(--ok);color:#fff}.ib.on span{color:#fff}
+.ib.del{background:var(--dgs);border-color:#fde0e1;color:var(--dg)}.ib.del span{color:var(--dg)}
+.inv{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:10px 12px;border-radius:13px;background:var(--dgs);font-size:12.5px;font-weight:600;color:var(--dg)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px}
+.ei{width:62px;height:62px;margin-bottom:14px;border-radius:22px;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:27px;box-shadow:var(--gs)}
+.empty h3{margin:0 0 6px;font-size:16px}.empty p{margin:0;max-width:250px;font-size:13px;line-height:1.6;color:var(--mut)}
+
+/* Tombol peta/daftar di kolom kontrol */
+.maplibregl-ctrl #btnToggle{position:static;border-radius:0;box-shadow:none;background:transparent}
+
+/* Tagihan */
+.card.done .box{background:var(--oks);border-color:#bfe8d9}
+.tgc{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:7px;background:var(--dgs);color:var(--dg);font-size:11.5px;font-weight:800}
+.tgb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:10px 12px;border-radius:13px;background:var(--dgs);color:var(--dg);font-size:12.5px;font-weight:700}
+.tgb b{font-size:14px;font-weight:800}
+
+/* Modal */
+.mo{display:none;position:fixed;inset:0;z-index:10000;justify-content:center;align-items:center;padding:20px;background:rgba(15,27,51,.42)}.mo.show{display:flex}
+.mc{position:relative;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;padding:24px 20px;border-radius:28px;background:#fff;box-shadow:var(--shl);animation:up .26s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{opacity:0;transform:translateY(24px)}}
+@media(max-width:767px){.mo{align-items:flex-end;padding:0}.mc{max-width:none;max-height:92dvh;padding-top:30px;border-radius:28px 28px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+  .mc:before{content:'';position:absolute;top:11px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:#d5dbe6}}
+.mh{display:flex;align-items:center;gap:13px;margin-bottom:20px}
+.mi{width:46px;height:46px;flex-shrink:0;border-radius:15px;background:var(--grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:21px;box-shadow:var(--gs)}
+.mh h3{margin:0;font-size:19px;font-weight:800;letter-spacing:-.025em}.mh p{margin:2px 0 0;font-size:13px;color:var(--mut)}
+.wl{max-height:320px;overflow-y:auto}
+.wo{display:flex;align-items:center;gap:14px;padding:12px;border-radius:14px;font-size:14.5px;font-weight:700;cursor:pointer;user-select:none}
+.wo:has(input:checked){background:var(--accs)}.wo.all{font-weight:800}.wo input{width:21px;height:21px;margin:0;accent-color:var(--acc)}
+.wd{height:1px;margin:6px 0;background:var(--line)}.we{padding:20px;text-align:center;font-size:13px;color:var(--mut)}
+.fs{padding:14px;margin-bottom:12px;border-radius:20px;background:var(--sf2)}
+.fs>h5{margin:0 0 12px;font-size:13px;font-weight:800;color:var(--ink2)}
+.g2{display:grid;grid-template-columns:1fr 1.3fr;gap:10px}
+.fg{margin-bottom:12px}.fs .fg:last-child,.g2 .fg{margin-bottom:0}.g2{margin-bottom:12px}
+.fg label{display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--mut)}.req{color:var(--dg)}.opt{font-weight:500;color:var(--mut)}
+.fg input,.cr input{width:100%;min-width:0;height:48px;padding:0 14px;border:1.5px solid transparent;border-radius:14px;background:#fff;font-size:14.5px;font-weight:700;outline:0}
+.fg input::placeholder,.cr input::placeholder{color:#a3adc0;font-weight:500}
+.fg input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--accs)}
+.fg input:read-only{color:var(--mut);background:#e9eef6}.fg input:read-only:focus{border-color:transparent;box-shadow:none}
+.cr{display:flex;gap:8px}.cr input{color:var(--ink2);font-size:13px}
+.gps{width:100%;height:50px;margin-top:10px;border:0;border-radius:15px;background:var(--grad);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--gs)}
+.gps.success{background:var(--ok);box-shadow:none}.gps:disabled{opacity:.6}
+.bgp{display:flex;gap:10px;margin-top:18px}
+.bgp button{flex:1;height:52px;border:0;border-radius:16px;font-size:14.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
+.bgp .b1{background:var(--sf2);color:var(--ink2)}.bgp .b2{background:var(--grad);color:#fff;box-shadow:var(--gs)}.bgp .b2:disabled{opacity:.6}.bgp .b3{background:var(--dg);color:#fff}
+.cf{max-width:380px;text-align:center}
+.cfi{width:60px;height:60px;margin:0 auto 14px;border-radius:22px;background:var(--dgs);color:var(--dg);display:flex;align-items:center;justify-content:center;font-size:27px}
+.cf h3{margin:0 0 8px;font-size:19px;letter-spacing:-.02em}.cf p{margin:0;font-size:13.5px;line-height:1.6;color:var(--mut)}
+
+/* Toast */
+#toasts{position:fixed;top:calc(84px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99999;width:90%;max-width:380px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:13px;font-weight:700;box-shadow:var(--shl);animation:tin .22s ease-out}
+.toast .icon{font-size:18px;color:var(--acc)}.toast.success .icon{color:var(--ok)}.toast.error .icon{color:var(--dg)}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+
+/* Pilih titik */
+#pick{display:none;position:fixed;inset:0;z-index:9000;pointer-events:none}
+body.picking #pick{display:block}body.picking .maplibregl-ctrl-top-right,body.picking #sidebar,body.picking #fab,body.picking #topbar{display:none}
+#pick .pin{position:absolute;left:50%;top:50%;width:48px;height:48px;margin-left:-24px;transform:translateY(-46px);fill:var(--acc);stroke:#fff;stroke-width:1.4;filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
+#pick .pin circle{fill:#fff;stroke:none}
+.pbar{position:absolute;left:14px;right:14px;bottom:calc(30px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px;border-radius:24px;background:#fff;box-shadow:var(--shl);pointer-events:auto}
+.pbar div{flex:1;min-width:0;text-align:center;font-size:13px}.pbar span{display:block;margin-top:3px;font-size:11.5px;color:var(--mut)}
+.pbar button{width:52px;height:52px;flex-shrink:0;border:0;border-radius:17px;font-size:23px;display:flex;align-items:center;justify-content:center}
+.pbar .no{background:var(--sf2);color:var(--ink2)}.pbar .yes{background:var(--grad);color:#fff;box-shadow:var(--gs)}
+.gdot{width:22px;height:22px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 7px rgba(0,123,255,.22);box-sizing:border-box}
+/* Titik lokasi saya: titik biru + panah arah + berkas cahaya, ukuran tetap */
+.me-holder{width:80px;height:80px;pointer-events:none}
+.me-wrap{position:absolute;left:0;top:0;width:80px;height:80px;--heading:0deg;pointer-events:none;transform-origin:50% 50%}
+.me-wrap:before{content:'';position:absolute;inset:0;border-radius:50%;transform:rotate(var(--heading));transform-origin:50% 50%;
+  background:conic-gradient(from -30deg at 50% 50%,rgba(22,132,248,0) 0deg,rgba(22,132,248,.5) 30deg,rgba(22,132,248,0) 60deg,rgba(22,132,248,0) 360deg);
+  -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0,#000 12px,rgba(0,0,0,0) 39px);mask-image:radial-gradient(circle at 50% 50%,#000 0,#000 12px,rgba(0,0,0,0) 39px)}
+.me-arrow{position:absolute;inset:0;z-index:1;transform:rotate(var(--heading));transform-origin:50% 50%;filter:drop-shadow(0 2px 3px rgba(8,60,140,.45))}
+.me-arrow svg{width:100%;height:100%;display:block}
+.me-wrap.noh:before,.me-wrap.noh .me-arrow{opacity:0}
+.gdot.me{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:22px;height:22px;border:3px solid #fff;background:#1a73e8;box-shadow:0 2px 6px rgba(8,40,110,.4)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Kotak informasi pin (popup) modern, ukuran ringkas */
+.maplibregl-popup{max-width:230px!important}
+.maplibregl-popup-content{padding:0;border-radius:18px;box-shadow:var(--sh);border:1px solid #fff;overflow:hidden;min-width:190px}
+.maplibregl-popup-close-button{top:7px;right:7px;width:22px;height:22px;border-radius:50%;background:var(--sf2);color:var(--mut);font-size:14px;line-height:20px;padding:0}
+.maplibregl-popup-close-button:hover{background:var(--line)}
+.pop{padding:11px 12px 11px}
+.pop-n{padding-right:22px;font-size:13.5px;font-weight:800;letter-spacing:-.02em;line-height:1.3;color:var(--ink)}
+.pop-a{margin-top:2px;font-size:11.5px;line-height:1.4;color:var(--mut)}
+.pop-g{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+.pop-g>div{min-width:0;padding:6px 8px;border-radius:10px;background:var(--sf2)}
+.pop-g small{display:block;margin-bottom:1px;font-size:9.5px;font-weight:600;color:var(--mut)}
+.pop-g b{font-size:11.5px;font-weight:800;word-break:break-all}
+.pop-t{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding:6px 9px;border-radius:10px;background:var(--dgs);color:var(--dg);font-size:10.5px;font-weight:700}
+.pop-t b{font-size:12px;font-weight:800}
+.pop-b{display:flex;gap:6px;margin-top:8px}
+.pop-b a,.pop-b button{flex:1;height:34px;padding:0;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink2);font-family:inherit;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;cursor:pointer}
+.pop-b a{background:var(--grad);border-color:transparent;color:#fff;box-shadow:var(--gs)}
+.pop-b .icon{font-size:14px}
+
+
+/* Penanda pin aktif: pin loncat atas-bawah saat data pelanggan dibuka dari daftar */
+.maplibregl-marker.bounce{z-index:5}
+.maplibregl-marker.bounce svg{transform-origin:50% 100%;animation:pinHop .8s cubic-bezier(.28,.84,.42,1) infinite;will-change:transform}
+@keyframes pinHop{
+  0%,100%{transform:translateY(0) scale(1.12,.9);animation-timing-function:cubic-bezier(.3,.7,.4,1)}
+  50%{transform:translateY(-22px) scale(.96,1.06);animation-timing-function:cubic-bezier(.6,0,.7,.3)}
+}
+@media (prefers-reduced-motion:reduce){.maplibregl-marker.bounce svg{animation-duration:1.6s}}
+
+/* Kartu default: NAMA + ikon detail sejajar, ALAMAT + tunggakan sejajar */
+.nr{display:flex;align-items:center;gap:8px}
+.nr h4{flex:1;min-width:0}
+.cs{display:flex;align-items:center;gap:8px}
+.cs .al{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs .tgc{margin-left:0;flex-shrink:0}
+.card.open .cs{align-items:flex-start}
+.card.open .cs .al{white-space:normal;overflow:visible}
+
+/* Detail terbuka: tunggakan atas disembunyikan (sudah ada di kotak detail); data satu baris */
+.card.open .cs .tgc{display:none}
+.ig{display:flex;gap:5px}
+.ir{flex:1 1 auto;min-width:0;padding:8px 9px}
+.ir b{font-size:10.5px;white-space:nowrap}
+.ir span{white-space:nowrap;word-break:normal;font-size:clamp(10.5px,3.3vw,12.5px);letter-spacing:-.01em}
+
+/* Mode detail: hanya kotak detail pelanggan yang tampil */
+#detailBar{display:none}
+#sidebar.detail-mode .ph,#sidebar.detail-mode .tb,#sidebar.detail-mode #status,#sidebar.detail-mode .wh,#sidebar.detail-mode #rute .card:not(.open){display:none!important}
+#sidebar.detail-mode #rute .card.open{display:grid!important;padding-bottom:0}
+#sidebar.detail-mode #detailBar{display:flex}
+#sidebar.detail-mode #rute{padding-top:0}
+#sidebar.detail-mode .sc{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+#detailBar{position:sticky;top:0;z-index:20;align-items:center;gap:10px;padding:22px 16px 10px;background:rgba(243,246,251,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#detailBar button{height:40px;padding:0 14px 0 10px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--acc);font-family:inherit;font-size:13px;font-weight:800;display:flex;align-items:center;gap:4px;cursor:pointer}
+#detailBar button .icon{font-size:18px;transform:rotate(90deg)}
+#detailBar span{font-size:14px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+@media(max-width:767px){
+  #sidebar.detail-mode{height:auto;max-height:var(--sheet)}
+  #sidebar.detail-mode #detailBar{padding-top:26px}
+  body.detail-mode #btnToggle{bottom:calc(var(--dh,240px) + 14px)}
+}
+/* Detail pelanggan: hanya kotak detailnya saja (tanpa latar panel, tombol Daftar, dan judul) */
+#sidebar.detail-mode{background:transparent;box-shadow:none;border:0;pointer-events:none}
+#sidebar.detail-mode #detailBar{display:none!important}
+#sidebar.detail-mode #rute{padding-top:8px}
+#sidebar.detail-mode #rute .card.open{pointer-events:auto}
+#sidebar.detail-mode #rute .card.open .box{box-shadow:none}
+/* Pilih RBM: baris terpisah (tidak menyatu) */
+.wl{display:flex;flex-direction:column;gap:7px;padding:2px 2px 4px}
+.wo,.wo.all{padding:12px 14px;border:1px solid var(--line);background:#fff;transition:background .15s,border-color .15s}
+.wo:has(input:checked){background:var(--accs);border-color:#b9d9ff}
+.wo.all{margin-bottom:2px}
+.wo:active{transform:scale(.99)}
+/* Saat "Semua RBM" dipilih: hanya baris Semua yang disorot, daftar di bawahnya tetap netral */
+.wl.all .wo:has(input:checked){background:#fff;border-color:var(--line)}
+.wd{margin:10px 0}
+
+/* Preview kwitansi pembayaran */
+#kwModal{position:fixed;inset:0;z-index:1000000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,20,42,.62);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#kwModal.show{display:flex}
+.kw-panel{width:min(100%,440px);height:auto;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;border-radius:20px;background:#f3f6fb;box-shadow:0 28px 80px rgba(0,0,0,.35)}
+.kw-head{display:flex;align-items:center;gap:10px;padding:16px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.kw-head strong{font-size:15px;font-weight:800}.kw-head small{display:block;margin-top:2px;font-size:11px;color:var(--mut)}
+.kw-close{margin-left:auto;width:36px;height:36px;border:0;border-radius:12px;background:#eef3fa;font-size:22px}
+.kw-scroll{flex:0 1 auto;min-height:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:10px;}
+.kw-paper{box-sizing:border-box;width:100%;height:auto;max-width:360px;margin:0 auto;padding:14px 6% 12px;overflow:hidden;background:#fff;color:#292929;font-family:'Courier New',Courier,monospace;font-size:11px;font-weight:400;line-height:1.48;letter-spacing:.075em;box-shadow:0 3px 12px rgba(15,27,51,.08);font-variant-numeric:tabular-nums}
+.kw-center{text-align:left}.kw-brand{font-size:1.2em;font-weight:400;letter-spacing:.09em;line-height:1.45}.kw-rule{border-top:1px dashed #444;margin:7px 0}.kw-title{font-size:1em;font-weight:400;text-align:center;margin:7px 0;letter-spacing:.045em;line-height:1.45}.kw-grid{display:grid;grid-template-columns:minmax(0,37%) 8px minmax(0,1fr);gap:5px 1px;align-items:start}.kw-grid>span:first-child,.kw-grid>span:nth-child(3n+1){white-space:nowrap}.kw-grid b{font-weight:400;overflow-wrap:anywhere;word-break:normal;min-width:0}.kw-statement{text-align:center;margin:11px 0;line-height:1.5}.kw-total{font-weight:400}.kw-foot{text-align:center;margin-top:12px;font-size:.95em;line-height:1.5}
+.kw-edit{display:flex;align-items:center;gap:4px;min-width:0;background:#eef5ff;border:1px solid #d7e7ff;border-radius:4px;padding:1px 4px}
+.kw-edit input{min-width:0;width:100%;border:0;border-bottom:1px dashed #3984df;background:transparent;color:#1764b1;font:inherit;font-weight:400;letter-spacing:inherit;padding:1px 0;outline:none;border-radius:0}
+.kw-edit input:focus{border-bottom:2px solid #1764b1;background:#fff}
+.kw-edit .pencil{color:#1764b1;font-size:10px;flex:0 0 auto}
+.kw-grid .kw-edit-cell{min-width:0}
+.kw-grid .kw-edit-cell.kw-currency{display:flex;align-items:center;gap:4px;white-space:nowrap;min-width:0}
+.kw-grid .kw-edit-cell.kw-currency .kw-edit{flex:1 1 auto;width:0;min-width:0}
+.kw-download-text{display:block;min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;color:#111}
+.kw-grid .kw-edit-cell.kw-currency .kw-download-text{flex:1 1 auto;width:auto;white-space:nowrap}
+.kw-actions{display:flex;gap:9px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.kw-actions button{height:48px;border:0;border-radius:15px;font:800 13px Manrope,system-ui,sans-serif}
+#kwCancel{flex:1;background:linear-gradient(135deg,#0a9f6e 0%,#12b886 50%,#3ddc97 100%);color:#fff;box-shadow:0 12px 24px -12px rgba(18,165,122,.72)}#kwCancel:disabled{opacity:.7}#kwSend{flex:1;background:var(--grad);color:#fff;box-shadow:var(--gs)}
+
+</style>
+</head>
+<body class="hide-sidebar">
+<div id="splash">
+  <div class="logo"><svg class="icon"><use href="#i-zap"/></svg></div>
+  <div><h1>Rute Baca Meter</h1><p class="sub">Jalur baca meter urut LKH</p></div>
+  <div class="sl"><i></i></div>
+  <div class="sub" id="ss">Menghubungkan...</div>
+</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+<symbol id="i-navigate" viewBox="0 0 24 24"><path d="m3 11 19-9-9 19-2-8-8-2z"/></symbol>
+<symbol id="i-locate" viewBox="0 0 24 24"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/></symbol>
+<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M14.1 5.1 9.9 3a2 2 0 0 0-1.8 0L3.6 5.3A1 1 0 0 0 3 6.2v13.2a1 1 0 0 0 1.4.9l3.7-1.8a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V4.6a1 1 0 0 0-1.4-.9l-3.7 1.8a2 2 0 0 1-1.8 0Z"/><path d="M15 5.8v15"/><path d="M9 3.2v15"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol></defs></svg>
+
+<div id="toasts"></div>
+<div id="pick">
+  <svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 23S3.5 14.8 3.5 9a8.5 8.5 0 0 1 17 0c0 5.8-8.5 14-8.5 14z"/><circle cx="12" cy="9" r="3"/></svg>
+  <div class="pbar">
+    <button type="button" class="no" onclick="batalPilih()" aria-label="Batal" title="Batal"><svg class="icon"><use href="#i-x"/></svg></button>
+    <div><b>Geser peta untuk pas-kan titik</b><span id="pickXY"></span></div>
+    <button type="button" class="yes" onclick="simpanPilih()" aria-label="Simpan titik" title="Simpan titik"><svg class="icon"><use href="#i-check"/></svg></button>
+  </div>
+</div>
+<div id="map"></div>
+
+<header id="topbar">
+  <button class="trig" type="button" onclick="openWil()" aria-label="Pilih RBM"><span class="tk"><small>Rute Baca Meter</small><span id="wilLbl">Semua RBM</span></span><svg class="icon"><use href="#i-chevron-down"/></svg></button>
+  <button id="fab" type="button" onclick="openModal('add')" title="Tambah pelanggan" aria-label="Tambah pelanggan"><svg class="icon"><use href="#i-plus"/></svg></button>
+</header>
+
+<button id="btnToggle" onclick="toggleSidebar()" title="Peta / daftar" aria-label="Tampilkan peta atau daftar"><span class="t1"><svg class="icon"><use href="#i-map"/></svg></span><span class="t2"><svg class="icon"><use href="#i-list"/></svg></span></button>
+
+<aside id="sidebar">
+  <div class="ph">
+    <div id="prog" style="display:none">
+      <div class="ring"><svg viewBox="0 0 62 62"><circle class="tr" cx="31" cy="31" r="24"/><circle id="pRing" cx="31" cy="31" r="24"/></svg><span id="pPct">0%</span></div>
+      <div class="pinfo"><div id="pTxt"></div><div id="pSub"></div></div>
+      <button type="button" class="rst" onclick="resetDone()">Reset</button>
+    </div>
+  </div>
+  <div class="tb">
+    <div class="sr">
+      <div class="sch"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="q" placeholder="Cari nama, IDPEL, alamat" aria-label="Cari pelanggan" oninput="cari()"></div>
+      <button type="button" id="btnRefresh" class="tl" onclick="ambilData(true)" title="Refresh data" aria-label="Refresh data"><svg class="icon"><use href="#i-refresh"/></svg></button>
+      <button type="button" id="btnRute" class="tl" onclick="toggleRute()" title="Tampilkan Rute" aria-label="Tampilkan Rute" aria-pressed="false" disabled><svg class="icon"><use href="#i-route"/></svg></button>
+      <button type="button" id="btnTg" class="tl" onclick="toggleTg()" title="Hanya yang punya tagihan" aria-label="Filter tagihan" aria-pressed="false"><svg class="icon"><use href="#i-wallet"/></svg></button>
+    </div>
+  </div>
+  <div class="sc">
+    <div id="detailBar"><button type="button" onclick="tutupDetail()" aria-label="Kembali ke daftar pelanggan"><svg class="icon"><use href="#i-chevron-down"/></svg>Daftar</button><span>Detail Pelanggan</span></div>
+    <div id="status" style="display:none"><span></span></div>
+    <div id="rute"></div>
+  </div>
+</aside>
+
+<div class="mo" id="wilModal"><div class="mc">
+  <div class="mh"><div class="mi"><svg class="icon"><use href="#i-list"/></svg></div><div><h3>Pilih RBM</h3><p>Bisa pilih lebih dari satu</p></div></div>
+  <label class="wo all"><input type="checkbox" id="chkSemua"><span>Semua RBM</span></label>
+  <div class="wd"></div>
+  <div class="wl" id="wilList"></div>
+  <div class="bgp"><button class="b1" onclick="closeWil()">Batal</button><button class="b2" onclick="applyWil()">Terapkan</button></div>
+</div></div>
+
+<div class="mo" id="pelModal"><div class="mc">
+  <div class="mh"><div class="mi"><svg class="icon"><use href="#i-map-pin"/></svg></div><div><h3 id="mT">Tambah Pelanggan</h3><p id="mS">Isi data pelanggan baru</p></div></div>
+  <div class="fs"><h5>Posisi di rute</h5>
+    <div class="g2">
+      <div class="fg"><label>RBM <span class="req">*</span></label><input type="text" id="iRbm" placeholder="A" autocapitalize="characters"></div>
+      <div class="fg"><label>LKH <span class="req">*</span></label><input type="text" inputmode="numeric" maxlength="5" id="iLkh" placeholder="00200"></div>
+    </div>
+  </div>
+  <div class="fs"><h5>Data pelanggan</h5>
+    <div class="fg"><label>Nama pelanggan <span class="req">*</span></label><input type="text" id="iNama" placeholder="Nama lengkap"></div>
+    <div class="fg"><label>IDPEL</label><input type="text" inputmode="numeric" id="iIdpel" placeholder="Nomor IDPEL"></div>
+    <div class="fg"><label>Alamat</label><input type="text" id="iAlamat" placeholder="Alamat / blok"></div>
+    <div class="fg"><label>No HP</label><input type="text" inputmode="tel" id="iHp" placeholder="08xxxxxxxxxx"></div>
+  </div>
+  <div class="fs"><h5>Titik lokasi <span id="cReq" class="req">*</span><span id="cOpt" class="opt" style="display:none">(opsional saat edit)</span></h5>
+    <div class="cr"><input type="text" id="iLat" placeholder="Latitude" readonly><input type="text" id="iLng" placeholder="Longitude" readonly></div>
+    <button id="btnGps" class="gps" type="button" onclick="ambilLokasi()"><svg class="icon"><use href="#i-locate"/></svg><span>Ambil Titik GPS Saya</span></button>
+  </div>
+  <div class="bgp"><button class="b1" onclick="closePel()">Batal</button><button class="b2" id="btnSimpan" onclick="simpan()">Simpan Data</button></div>
+</div></div>
+
+<div class="mo" id="confirmModal"><div class="mc cf">
+  <div class="cfi"><svg class="icon"><use href="#i-alert"/></svg></div>
+  <h3 id="cT">Konfirmasi</h3><p id="cM"></p>
+  <div class="bgp"><button class="b1" onclick="closeConfirm(false)">Batal</button><button class="b3" id="cY" onclick="closeConfirm(true)">Ya, Lanjutkan</button></div>
+</div></div>
+
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<div id="kwModal" role="dialog" aria-modal="true" aria-labelledby="kwTitle">
+  <div class="kw-panel">
+    <div class="kw-head"><div><strong id="kwTitle">Preview Kwitansi</strong><small>Periksa rincian sebelum mencetak</small></div><button class="kw-close" type="button" onclick="tutupPreviewKwitansi()" aria-label="Tutup">×</button></div>
+    <div class="kw-scroll"><div id="kwPaper" class="kw-paper"></div></div>
+    <div class="kw-actions"><button id="kwCancel" type="button" onclick="downloadPreviewKwitansi()">Download</button><button id="kwSend" type="button" onclick="kirimKwitansiRawBT()">Share</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+const API_URL="https://script.google.com/macros/s/AKfycbx0GYQP1ZEWxUO2zJeEwPY2lLGDE1OR7qZMrBoT1gds5AQrYrQejugalY1Urqvi5W29/exec";
+const CK="pln_pelanggan_cache_v3",TTL=864e5,NOW="Tanpa Wilayah",DK="pln_done_v1";
+// Warna tetap per kode RBM; kode lain memakai warna cadangan
+const WRBM={A:'#dc2626',B:'#facc15',C:'#16a34a',D:'#2563eb',E:'#6b7280'},COL=['#7c3aed','#0891b2','#db2777','#ea580c'];
+const warna=w=>WRBM[w]||COL[[...String(w)].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
+const teks=c=>c===WRBM.B?'#422006':'#fff';
+const $=id=>document.getElementById(id);
+const rp=n=>'Rp '+Math.round(+n||0).toLocaleString('id-ID');
+const tg=p=>!!p&&+p.tagihan>0;
+let map=null,data=[],cur=[],markers=new Map(),routeIds=[],mode='add',confirmRes=null,byK=new Map(),qT=null,
+    selW=new Set(),draftW=new Set(),allW=false,dAll=false,aktif=false,loading=false,onlyTg=false,done={};
+
+const ic=(id,c)=>'<svg class="icon '+(c||'')+'"><use href="#'+id+'"/></svg>';
+const esc=s=>s==null?'':String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wil=p=>(p&&p.wilayah&&String(p.wilayah).trim())||NOW;
+const wilName=w=>w===NOW?w:'RBM '+w;
+const valid=p=>{if(!p)return false;const a=parseFloat(p.lat),b=parseFloat(p.lng);return !isNaN(a)&&!isNaN(b)&&Math.abs(a)<=90&&Math.abs(b)<=180&&(Math.abs(a)>1e-6||Math.abs(b)>1e-6)};
+const hay=p=>((p.nama||'')+' '+(p.idpel||'')+' '+(p.kddk||'')+' '+(p.alamat||'')).toLowerCase();
+const hideSplash=()=>{$('splash').classList.add('hide');setTimeout(()=>{if(map)map.resize()},300)};
+const J=r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
+const post=b=>fetch(API_URL,{method:'POST',body:JSON.stringify(b),headers:{'Content-Type':'text/plain;charset=utf-8'}}).then(J);
+
+function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'info');e.innerHTML=ic(t==='success'?'i-check':t==='error'?'i-alert':'i-zap')+'<span>'+esc(m)+'</span>';$('toasts').appendChild(e);setTimeout(()=>e.remove(),3200)}
+const ask=(t,m,y)=>new Promise(r=>{confirmRes=r;$('cT').textContent=t;$('cM').textContent=m;$('cY').textContent=y||'Ya, Lanjutkan';$('confirmModal').classList.add('show')});
+function closeConfirm(v){$('confirmModal').classList.remove('show');if(confirmRes){confirmRes(v);confirmRes=null}}
+function net(){if(!navigator.onLine)toast('Offline - memakai data tersimpan','info')}
+function setStatus(t,c){const e=$('status');e.className=c?'s-'+c:'';e.innerHTML='<span>'+esc(t)+'</span>';e.style.display=c==='error'?'':'none'}
+const setLoad=on=>{const b=$('btnRefresh');b.disabled=on;b.innerHTML=ic(on?'i-loader':'i-refresh',on?'loading':'')};
+
+const saveCache=d=>{try{localStorage.setItem(CK,JSON.stringify({ts:Date.now(),data:d}))}catch(e){}};
+function loadCache(stale){try{const p=JSON.parse(localStorage.getItem(CK));if(!p||(!stale&&Date.now()-p.ts>TTL))return null;return p.data}catch(e){return null}}
+
+/* ===== Status "Sudah dibaca" ===== */
+function loadDone(){try{done=JSON.parse(localStorage.getItem(DK))||{}}catch(e){done={}}}
+const saveDone=()=>{try{localStorage.setItem(DK,JSON.stringify(done))}catch(e){}};
+function applyDone(k){const d=!!done[k],c=$('card-'+k);if(c){c.classList.toggle('done',d);const b=c.querySelector('[data-action=done]');if(b)b.classList.toggle('on',d)}const m=markers.get(k);if(m)m.getElement().style.opacity=d?.35:''}
+function toggleDone(k){if(done[k])delete done[k];else done[k]=Date.now();saveDone();applyDone(k);progress()}
+function progress(){const t=cur.length,n=cur.filter(p=>done[p.kddk]).length,bad=cur.filter(p=>!valid(p)).length,pc=t?Math.round(n/t*100):0;
+  const tgl=cur.filter(tg),tgS=tgl.reduce((a,p)=>a+(+p.tagihan||0),0);$('prog').style.display=t?'':'none';$('pTxt').innerHTML='<b>'+n+'</b><span> / '+t+' dibaca</span>';
+  $('pSub').textContent=((t-n)?'Sisa '+(t-n)+' meter lagi'+(bad?', '+bad+' belum ada tikor':''):'Semua meter sudah dibaca')+(tgl.length?' • Tunggakan '+rp(tgS)+' ('+tgl.length+' plg)':'');
+  $('pPct').textContent=pc+'%';$('pRing').style.strokeDashoffset=(150.8*(1-pc/100)).toFixed(1)}
+async function resetDone(){if(!await ask('Reset progres?','Semua tanda "sudah dibaca" akan dihapus.','Ya, Reset'))return;done={};saveDone();cur.forEach(p=>applyDone(p.kddk));progress()}
+
+/* ===== Wilayah ===== */
+function wilLabel(){$('wilLbl').textContent=allW?'Semua RBM':selW.size===0?'Tidak ada RBM dipilih':selW.size===1?wilName([...selW][0]):selW.size+' RBM dipilih'}
+function wilList(){
+  const s=[...new Set(data.map(wil))].sort();
+  draftW=new Set([...draftW].filter(w=>s.includes(w)));
+  const l=$('wilList');l.innerHTML=s.length?'':'<div class="we">Belum ada RBM</div>';l.classList.toggle('all',dAll);
+  s.forEach(w=>{
+    const lb=document.createElement('label'),i=document.createElement('input'),sp=document.createElement('span');
+    lb.className='wo';i.type='checkbox';i.checked=dAll||draftW.has(w);sp.textContent=wilName(w);
+    i.onchange=()=>{
+      if(dAll){dAll=false;draftW=new Set(s);draftW.delete(w)}
+      else{i.checked?draftW.add(w):draftW.delete(w);if(s.length&&draftW.size===s.length){dAll=true;draftW=new Set()}}
+      wilList();
+    };
+    lb.append(i,sp);l.appendChild(lb);
+  });
+  $('chkSemua').checked=dAll;
+}
+function openWil(){dAll=allW;draftW=new Set(selW);wilList();$('wilModal').classList.add('show')}
+const closeWil=()=>$('wilModal').classList.remove('show');
+function applyWil(){allW=dAll;selW=new Set(draftW);wilLabel();closeWil();
+  // Setelah memilih RBM, tetap tampilkan peta dan pin tikor saja.
+  if(opened){opened=null;syncDetail()}
+  document.body.classList.add('hide-sidebar');
+  filter();
+  setTimeout(()=>{if(map)map.resize()},80)}
+
+/* ===== Peta ===== */
+/* Lokasi saya: GPS berkelanjutan + penunjuk arah kompas seperti peta navigasi */
+let meDot=null,meBusy=false,meWatchId=null,meHeading=0,orientationReady=false,orientationListening=false;
+let lastCompassAt=0,lastCompassSource='',absoluteCompassSeen=false;
+const hdgNorm=d=>((d%360)+360)%360;
+const sudutLayar=()=>{const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);return hdgNorm(a)};
+// Tulis arah ke penunjuk. Dikurangi rotasi peta, dan diproyeksikan sesuai kemiringan (pitch)
+// peta 3D agar arah di layar sama dengan arah sebenarnya di tanah.
+// Titik mengecil saat zoom out (seperti objek di peta) dan maksimal ukuran normal saat zoom dekat.
+function skalaTitik(){
+  if(!meDot||!map)return;
+  const sc=Math.max(.45,Math.min(1,Math.pow(2,(map.getZoom()-18)*.35)));
+  meDot.getElement().firstChild.style.transform='scale('+sc.toFixed(3)+')';
+}
+function tulisArah(){
+  if(!meDot)return;
+  const rel=(meHeading-(map?map.getBearing():0))*Math.PI/180,pt=(map?map.getPitch():0)*Math.PI/180;
+  const sc=Math.atan2(Math.sin(rel),Math.cos(rel)*Math.cos(pt))*180/Math.PI;
+  const el=meDot.getElement().firstChild;el.classList.remove('noh');el.style.setProperty('--heading',sc+'deg');
+}
+function setArahHP(deg){
+  if(!Number.isFinite(deg))return;
+  const target=hdgNorm(deg);
+  if(!orientationReady){meHeading=target;orientationReady=true}
+  else{
+    // Selisih sudut terpendek (tahan lintasan 0/360). Tanpa penolakan lonjakan,
+    // sehingga saat HP diputar cepat penunjuk tetap mengikuti, bukan macet.
+    const delta=((target-meHeading+540)%360)-180;
+    const k=Math.abs(delta)>60?0.7:Math.abs(delta)>20?0.45:0.28;
+    meHeading=hdgNorm(meHeading+delta*k);
+  }
+  tulisArah();
+}
+// Arah hadap HP dengan kompensasi kemiringan (alpha/beta/gamma).
+// HP rata -> arah atas layar; HP tegak (posisi memegang) -> arah belakang HP.
+function arahDariSensor(e){
+  if(typeof e.webkitCompassHeading==='number'&&Number.isFinite(e.webkitCompassHeading))return hdgNorm(e.webkitCompassHeading+sudutLayar());
+  if(![e.alpha,e.beta,e.gamma].every(v=>typeof v==='number'&&Number.isFinite(v)))return null;
+  const r=Math.PI/180,A=e.alpha*r,B=e.beta*r,G=e.gamma*r;
+  const cA=Math.cos(A),sA=Math.sin(A),cB=Math.cos(B),sB=Math.sin(B),cG=Math.cos(G),sG=Math.sin(G);
+  const zUp=cB*cG;
+  if(Math.abs(zUp)>0.75){
+    const east=-sA*cB,north=cA*cB;
+    return hdgNorm(Math.atan2(east,north)/r+sudutLayar());
+  }
+  const east=-cA*sG-sA*sB*cG,north=-sA*sG+cA*sB*cG;
+  return hdgNorm(Math.atan2(east,north)/r);
+}
+function bacaArahHP(e){
+  const now=Date.now();
+  const isAbsolute=e.type==='deviceorientationabsolute'||e.absolute===true||typeof e.webkitCompassHeading==='number';
+  // Setelah sensor absolut tersedia, abaikan event relatif agar dua sumber tidak bertabrakan.
+  if(isAbsolute)absoluteCompassSeen=true;
+  else if(absoluteCompassSeen)return;
+  if(now-lastCompassAt<30)return;
+  const h=arahDariSensor(e);
+  if(h===null)return;
+  lastCompassAt=now;lastCompassSource=isAbsolute?'absolute':'relative';
+  setArahHP(h);
+}
+// Arah dari quaternion sensor absolut (referenceFrame 'screen', sudah ikut rotasi layar).
+function arahDariQuat(q){
+  const x=q[0],y=q[1],z=q[2],w=q[3];
+  const zUp=1-2*(x*x+y*y);
+  let east,north;
+  if(Math.abs(zUp)>0.75){east=2*(x*y-w*z);north=1-2*(x*x+z*z)}   // HP rata: atas layar
+  else{east=-2*(x*z+w*y);north=-2*(y*z-w*x)}                      // HP tegak: belakang HP
+  return hdgNorm(Math.atan2(east,north)*180/Math.PI);
+}
+let sensorAbs=null;
+function pasangEvent(){
+  if(orientationListening)return;
+  window.addEventListener('deviceorientationabsolute',bacaArahHP,true);
+  window.addEventListener('deviceorientation',bacaArahHP,true);
+  orientationListening=true;
+}
+function aktifkanKompas(){
+  if(orientationListening||sensorAbs)return;
+  const pasang=()=>{
+    let ok=false;
+    if('AbsoluteOrientationSensor' in window){
+      try{
+        const sn=new AbsoluteOrientationSensor({frequency:30,referenceFrame:'screen'});
+        sn.addEventListener('reading',()=>{if(!sn.quaternion)return;lastCompassAt=Date.now();lastCompassSource='absolute';absoluteCompassSeen=true;setArahHP(arahDariQuat(sn.quaternion))});
+        sn.addEventListener('error',()=>{try{sn.stop()}catch(e){}sensorAbs=null;pasangEvent()});
+        sn.start();sensorAbs=sn;ok=true;
+      }catch(e){sensorAbs=null}
+    }
+    if(!ok)pasangEvent();
+    setTimeout(()=>{
+      if(!lastCompassAt)toast('Sensor arah tidak terbaca. Arah mengikuti GPS saat bergerak','info');
+      else if(lastCompassSource==='relative')toast('Browser ini hanya punya kompas relatif, arah bisa meleset. Coba Chrome','info');
+    },4000);
+  };
+  // iOS wajib minta izin sensor lewat gestur pengguna.
+  if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')pasang();else toast('Izin sensor arah ditolak','error')}).catch(()=>{});
+  }else pasang();
+}
+function hentikanLokasiSaya(){
+  if(meWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(meWatchId);meWatchId=null}
+}
+/* Mode ikuti (seperti Google Maps): peta berpusat di posisi kita dan berputar mengikuti arah HP */
+let follow=false,meTarget=null,meDisp=null,followRaf=0,locBtn=null;
+function tampilTombolLok(){
+  if(!locBtn)return;
+  locBtn.style.background=follow?'#007bff':'';locBtn.style.color=follow?'#fff':'#007bff';
+  locBtn.title=follow?'Berhenti mengikuti':'Ikuti lokasi saya';
+}
+function frameIkuti(){
+  followRaf=0;
+  if(!follow||!map||!meTarget||!meDot)return;
+  // Gerak halus menuju posisi GPS terbaru (GPS hanya ~1x/detik)
+  meDisp=[meDisp[0]+(meTarget[0]-meDisp[0])*0.18,meDisp[1]+(meTarget[1]-meDisp[1])*0.18];
+  meDot.setLngLat(meDisp);
+  const o={center:meDisp};
+  if(orientationReady){
+    const d=((meHeading-map.getBearing()+540)%360)-180;
+    if(Math.abs(d)>0.4)o.bearing=meHeading;
+  }
+  map.jumpTo(o);
+  followRaf=requestAnimationFrame(frameIkuti);
+}
+function setFollow(on,keepBearing){
+  if(follow===on)return;
+  follow=on;tampilTombolLok();
+  if(on){
+    aktifkanKompas();
+    if(meTarget&&meDot){meDisp=meDisp||meTarget.slice();if(map.getZoom()<17)map.jumpTo({zoom:17});if(!followRaf)followRaf=requestAnimationFrame(frameIkuti)}
+  }else{
+    if(followRaf){cancelAnimationFrame(followRaf);followRaf=0}
+    if(!keepBearing&&map)map.easeTo({bearing:0,duration:500});
+    if(meDot&&meTarget)meDot.setLngLat(meTarget);
+  }
+}
+function lokasiSaya(b){
+  if(!navigator.geolocation){toast('HP tidak mendukung GPS','error');return}
+  if(!map)return;
+  locBtn=b;
+  // Sudah aktif: tombol berfungsi sebagai tombol ikuti / berhenti ikuti
+  if(meWatchId!==null&&meDot){setFollow(!follow);if(follow)toast('Peta mengikuti arah dan lokasi Anda','info');return}
+  if(meBusy)return;
+  meBusy=true;b.innerHTML=ic('i-loader','loading');
+  const reset=()=>{if(!meBusy)return;meBusy=false;b.innerHTML=ic('i-locate')};
+  aktifkanKompas();
+  hentikanLokasiSaya();
+  meWatchId=navigator.geolocation.watchPosition(p=>{
+    reset();
+    try{
+      const ll=[p.coords.longitude,p.coords.latitude];
+      meTarget=ll;
+      if(!meDot){
+        const d=document.createElement('div');d.className='me-wrap';d.setAttribute('aria-label','Lokasi dan arah HP');
+        d.classList.add('noh');const ar=document.createElement('div');ar.className='me-arrow';ar.innerHTML='<svg viewBox="0 0 96 96" aria-hidden="true"><path d="M48 12 L58.5 30 L48 25 L37.5 30 Z" fill="#1273e6" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';d.appendChild(ar);const dot=document.createElement('div');dot.className='gdot me';d.appendChild(dot);
+        const hl=document.createElement('div');hl.className='me-holder';hl.appendChild(d);
+        meDot=new maplibregl.Marker({element:hl,anchor:'center'}).setLngLat(ll).addTo(map);skalaTitik();
+        meDisp=ll.slice();
+        map.jumpTo({center:ll,zoom:Math.max(map.getZoom(),17)});
+        setFollow(true);
+      }else if(!follow)meDot.setLngLat(ll);
+      if(typeof p.coords.heading==='number'&&Number.isFinite(p.coords.heading)&&p.coords.speed>1.2&&Date.now()-lastCompassAt>2000)setArahHP(p.coords.heading);
+    }catch(e){console.error(e)}
+  },err=>{
+    reset();
+    const msg=err&&err.code===1?'Izin lokasi ditolak. Periksa izin browser dan Android':err&&err.code===2?'Lokasi GPS belum tersedia. Coba di area terbuka':'GPS terlalu lama merespons. Coba lagi';
+    toast(msg,'error');
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:1000});
+}
+class ViewCtl{
+  onAdd(){const d=document.createElement('div');d.className='maplibregl-ctrl maplibregl-ctrl-group';d.appendChild($('btnToggle'));this.d=d;return d}
+  onRemove(){this.d.remove()}
+}
+class LocCtl{
+  onAdd(){
+    const d=document.createElement('div'),b=document.createElement('button');
+    d.className='maplibregl-ctrl maplibregl-ctrl-group';
+    b.type='button';b.title='Lokasi saya';b.setAttribute('aria-label','Lokasi saya');
+    b.style.cssText='display:flex;align-items:center;justify-content:center;font-size:20px;color:#007bff';
+    b.innerHTML=ic('i-locate');b.onclick=()=>lokasiSaya(b);
+    d.appendChild(b);this.d=d;return d;
+  }
+  onRemove(){this.d.remove()}
+}
+let mapAlt=false;
+function initMap(){
+  // Jika CDN utama gagal, coba muat MapLibre dari CDN cadangan
+  if(typeof maplibregl==='undefined'&&!mapAlt){
+    mapAlt=true;
+    const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@3.6.2/dist/maplibre-gl.css';document.head.appendChild(l);
+    const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@3.6.2/dist/maplibre-gl.js';
+    s.onload=s.onerror=()=>{initMap();if(map&&data.length)tampil(aktif)};document.head.appendChild(s);return;
+  }
+  try{
+    if(typeof maplibregl==='undefined')throw new Error('MapLibre tidak load');
+    const c=document.createElement('canvas');
+    if(!(c.getContext('webgl')||c.getContext('experimental-webgl')))throw new Error('WebGL tidak support');
+    map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[107.2789,-6.1745],zoom:15});
+    map.addControl(new maplibregl.NavigationControl({showZoom:false,visualizePitch:true}),'top-right');
+    map.addControl(new LocCtl(),'top-right');
+    map.addControl(new ViewCtl(),'top-right');
+    map.on('zoom',skalaTitik);map.on('rotate',tulisArah);map.on('pitch',tulisArah);
+    map.on('dragstart',e=>{if(e.originalEvent)setFollow(false,true)});
+    map.on('rotatestart',e=>{if(e.originalEvent)setFollow(false,true)});
+  }catch(e){map=null;$('map').innerHTML='<div class="mf">Peta tidak dapat dimuat.<br>Aplikasi tetap bisa digunakan.</div>'}
+}
+const allM=[];
+const clearMarkers=()=>{allM.splice(0).forEach(m=>m.remove());markers.clear();document.querySelectorAll('.maplibregl-marker:not(.me-holder)').forEach(e=>e.remove())};
+function clearRoutes(){if(map)routeIds.forEach(id=>{try{if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id)}catch(e){}});routeIds=[]}
+function addMarker(p,color,html){if(!map)return;try{const m=new maplibregl.Marker({color}).setLngLat([+p.lng,+p.lat]).setPopup(new maplibregl.Popup({offset:20}).setHTML(html)).addTo(map);
+    // Klik pin di peta: tutup detail/animasi loncat sebelumnya, lalu tampil kotak informasi pin ini
+    m.getElement().addEventListener('click',()=>{
+      markers.forEach((x,kk)=>{if(x!==m){const o=x.getPopup();if(o&&o.isOpen())o.remove()}});
+      if(opened){
+        // Tutup detail tanpa memunculkan daftar: sembunyikan panel, hanya kotak informasi pin yang tampil
+        if(!document.body.classList.contains('hide-sidebar'))toggleSidebar();
+        buka(opened,true);
+      }else setBounce(null);
+    });
+    allM.push(m);markers.set(p.kddk,m)}catch(e){}}
+const stepHtml=p=>{
+  const a=parseFloat(p.lat),b=parseFloat(p.lng),nav=(!isNaN(a)&&!isNaN(b))?'<a href="https://www.google.com/maps/dir/?api=1&destination='+a+','+b+'" target="_blank" rel="noopener">'+ic('i-navigate')+'Arahkan</a>':'';
+  return '<div class="pop">'
+    +'<div class="pop-n">'+esc(p.nama)+'</div><div class="pop-a">'+esc(val(p.alamat)||'Alamat belum diisi')+'</div>'
+    +'<div class="pop-g"><div><small>IDPEL</small><b>'+esc(val(p.idpel)||'-')+'</b></div><div><small>No HP</small><b>'+esc(val(p.noHp)||'-')+'</b></div></div>'
+    +(tg(p)?'<div class="pop-t"><span>Tunggakan · '+(+p.lbr||1)+' lembar</span><b>'+rp(p.tagihan)+'</b></div>':'')
+    +'<div class="pop-b">'+nav+'<button type="button" data-kddk="'+esc(p.kddk)+'" onclick="scrollKe(this.dataset.kddk)">'+ic('i-list')+'Detail</button></div></div>';
+};
+function fit(c){if(!map||!c.length||follow)return;try{const b=new maplibregl.LngLatBounds(c[0],c[0]);c.forEach(x=>b.extend(x));map.fitBounds(b,{padding:40,maxZoom:17})}catch(e){}}
+function fokus(k){
+  if(!map){toast('Peta tidak tersedia','info');return}
+  setFollow(false,true);
+  const p=byK.get(k);if(!p)return;
+  if(!valid(p)){toast('Pelanggan ini belum ada tikor','info');return}
+  try{
+    map.flyTo({center:[+p.lng,+p.lat],zoom:18,pitch:45,essential:true});
+    markers.forEach(m=>{const o=m.getPopup();if(o&&o.isOpen())o.remove()});
+    setBounce(k);
+  }catch(e){}
+}
+// Pin yang sedang dibuka datanya di daftar: loncat atas-bawah (tanpa kotak informasi)
+function setBounce(k){markers.forEach((m,kk)=>m.getElement().classList.toggle('bounce',!!k&&kk===k))}
+function scrollKe(k){
+  markers.forEach(m=>{const o=m.getPopup();if(o&&o.isOpen())o.remove()});
+  if(!$('card-'+k))return;
+  // Atur detail lebih dulu lalu tampilkan panel dalam satu langkah, supaya daftar tidak sempat berkedip
+  buka(k);
+  if(document.body.classList.contains('hide-sidebar'))toggleSidebar();
+  requestAnimationFrame(()=>{const sb=$('sidebar');sb.scrollTop=0;document.documentElement.style.setProperty('--dh',sb.offsetHeight+'px')});
+}
+
+/* ===== Data ===== */
+function ambilData(force){
+  if(loading)return;loading=true;let has=false;
+  if(!force&&!data.length){const c=loadCache(!navigator.onLine);if(c&&c.length){try{data=c;render(true);has=true}catch(e){}}}
+  if(!has)$('ss').textContent='Memuat data...';
+  setLoad(true);
+  const ct=typeof AbortController!=='undefined'?new AbortController():null,t=setTimeout(()=>{if(ct)ct.abort()},15000);
+  fetch(API_URL+'?_t='+Date.now(),ct?{signal:ct.signal}:{}).then(J).then(d=>{
+    clearTimeout(t);if(!Array.isArray(d))throw new Error('Format data tidak valid');
+    data=d;saveCache(d);render(false);
+  }).catch(err=>{
+    clearTimeout(t);console.error(err);
+    if(has||data.length){toast(has?'Mode offline — pakai cache':'Gagal refresh, pakai data lama','info');setStatus(has?'Offline - cache':'Offline - data lama','warn');hideSplash()}
+    else{const c=loadCache(true);if(c&&c.length){data=c;render(true);toast('Offline - pakai cache','info')}else{setStatus('Gagal mengambil data','error');toast('Gagal mengambil data','error');hideSplash()}}
+  }).finally(()=>{loading=false;setLoad(false)});
+}
+function render(fc){
+  try{
+    byK=new Map(data.map(p=>[p.kddk,p]));
+    const bad=data.filter(p=>!valid(p)).length;
+    const seen=new Set(),dup=[];data.forEach(p=>{if(seen.has(p.kddk))dup.push(p.kddk);seen.add(p.kddk)});
+    if(dup.length)toast(dup.length+' RBM-LKH ganda: '+dup.slice(0,3).join(', '),'error');
+    setStatus((fc?'Cache: ':'')+(data.length-bad)+' valid'+(bad?' • '+bad+' belum ada tikor':'')+(data.some(tg)?' • '+data.filter(tg).length+' bertagihan':''),fc||bad?'warn':'ok');
+    const s=new Set(data.map(wil));selW=new Set([...selW].filter(w=>s.has(w)));
+    wilLabel();tampil(aktif);
+  }catch(e){console.error(e);toast('Error render: '+e.message,'error')}finally{hideSplash()}
+}
+const byWil=d=>{const r=allW?d:d.filter(p=>selW.has(wil(p)));return onlyTg?r.filter(tg):r};
+function toggleTg(){onlyTg=!onlyTg;const b=$('btnTg');b.classList.toggle('on',onlyTg);b.setAttribute('aria-pressed',onlyTg);toast(onlyTg?'Hanya pelanggan bertagihan':'Semua pelanggan','info');filter()}
+// Daftar langsung tampil (urut LKH); garis rute hanya lewat tombol "Tampilkan Rute"
+function tampil(garis){
+  try{
+    byK=new Map(data.map(p=>[p.kddk,p]));
+    cur=byWil(data);
+    const v=cur.filter(valid),bad=cur.filter(p=>!valid(p)),g={},all=[],c=$('rute');
+    clearRoutes();clearMarkers();c.innerHTML='';aktif=garis&&v.length>0;
+    v.forEach(p=>{(g[wil(p)]=g[wil(p)]||[]).push(p)});
+    Object.keys(g).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).forEach((w,i)=>{
+      const sorted=g[w].sort(byLkh),col=warna(w);
+      
+      sorted.forEach((p,j)=>{addMarker(p,col,stepHtml(p));all.push([+p.lng,+p.lat]);const el=cardRute(p);if(j===sorted.length-1)el.classList.add('last');c.appendChild(el)});
+      if(aktif&&map)try{
+        const id='route-line-'+(i+1);
+        map.addSource(id,{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:sorted.map(p=>[+p.lng,+p.lat])}}});
+        map.addLayer({id,type:'line',source:id,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':col,'line-width':5,'line-opacity':.85}});
+        routeIds.push(id);
+      }catch(e){console.error(e)}
+    });
+    if(bad.length){const h=document.createElement('div');h.className='wh dg';h.innerHTML=ic('i-alert')+'<span>Belum ada tikor</span><em>'+bad.length+' pelanggan</em>';c.appendChild(h);bad.sort(byLkh).forEach(p=>c.appendChild(cardBad(p)))}
+    tombol();fit(all);empty();Object.keys(done).forEach(applyDone);progress();cari();syncDetail();
+  }catch(e){console.error(e);toast('Error: '+e.message,'error')}
+}
+const filter=()=>tampil(false);
+function tombol(){
+  const b=$('btnRute'),t=aktif?'Hilangkan Rute':'Tampilkan Rute';
+  b.classList.toggle('on',aktif);b.setAttribute('aria-pressed',aktif);b.title=t;b.setAttribute('aria-label',t);
+  b.disabled=!aktif&&!cur.some(valid);
+}
+const toggleRute=()=>aktif?hilangkanRute():mulaiSusunRute();
+function empty(){
+  const c=$('rute');if(c.children.length)return;const n=!allW&&!selW.size;
+  c.innerHTML='<div class="empty"><div class="ei">'+ic(n?'i-map-pin':'i-list')+'</div><h3>'+(n?'Tidak ada RBM dipilih':'Belum ada data')+'</h3><p>'+(n?'Pilih minimal satu RBM di bagian atas.':'Data pelanggan akan muncul di sini.')+'</p></div>';
+}
+function cari(){clearTimeout(qT);qT=setTimeout(doCari,180)}
+function doCari(){
+  const q=$('q').value.trim().toLowerCase();
+  document.querySelectorAll('#rute .card').forEach(c=>{c.style.display=!q||(c.dataset.s||'').includes(q)?'':'none'});
+  markers.forEach((m,k)=>{const p=byK.get(k);m.getElement().style.display=!q||(p&&hay(p).includes(q))?'':'none'});
+}
+const refresh=msg=>{toast(msg,'success');render(false)};
+
+/* ===== Rute ===== */
+// Urutan kunjungan murni mengikuti nomor LKH (kecil ke besar)
+const byLkh=(a,b)=>String(a.lkh||'').localeCompare(String(b.lkh||''),undefined,{numeric:true});
+const val=x=>x&&x!=='-'?x:'';
+const sub=p=>'<span class="al">'+esc(val(p.alamat)||'Alamat belum diisi')+'</span>'+(tg(p)?'<span class="tgc">'+rp(p.tagihan)+'</span>':'');
+const rows=p=>'<div class="ig"><div class="ir"><b>RBM-LKH</b><span>'+esc(p.kddk)+'</span></div><div class="ir"><b>IDPEL</b><span>'+esc(val(p.idpel)||'-')+'</span></div><div class="ir"><b>HP</b><span>'+esc(val(p.noHp)||'-')+'</span></div></div>'+(tg(p)?'<div class="tgb"><span>Tunggakan · '+(+p.lbr||1)+' lembar</span><b>'+rp(p.tagihan)+'</b></div>':'');
+const printBtn=p=>tg(p)?'<button class="ib" data-action="print" data-kddk="'+esc(p.kddk)+'" title="Cetak struk pembayaran 58 mm"><svg class="icon" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg><span>Cetak</span></button>':'';
+const head=p=>'<div class="box"><div class="ch"><div class="who"><div class="nr"><h4>'+esc(p.nama)+'</h4>'+ic('i-chevron-down','chev')+'</div><span class="cs">'+sub(p)+'</span></div></div></div>';
+const kb=(a,k,i,t,x,l)=>'<button class="ib '+(x||'')+'" data-action="'+a+'" data-kddk="'+esc(k)+'" title="'+t+'">'+ic(i)+'<span>'+l+'</span></button>';
+let opened=null;
+function mkCard(p,html,detail){const c=document.createElement('div');c.className='card'+(p.kddk===opened?' open':'');c.id='card-'+p.kddk;c.dataset.kddk=p.kddk;c.dataset.s=hay(p);c.tabIndex=0;c.innerHTML=html;c.detail=detail;if(p.kddk===opened)isi(c);return c}
+function isi(c){if(!c.detail||c.querySelector('.more'))return;c.querySelector('.box').insertAdjacentHTML('beforeend','<div class="more">'+c.detail()+'</div>');const b=c.querySelector('[data-action=done]');if(b)b.classList.toggle('on',!!done[c.dataset.kddk])}
+let listScroll=0;
+function syncDetail(){
+  const sb=$('sidebar');
+  if(opened&&!$('card-'+opened))opened=null;
+  const on=!!opened,was=sb.classList.contains('detail-mode');
+  sb.classList.toggle('detail-mode',on);document.body.classList.toggle('detail-mode',on);
+  setBounce(opened);
+  if(on&&!was)listScroll=sb.scrollTop;
+  if(on){sb.scrollTop=0;requestAnimationFrame(()=>document.documentElement.style.setProperty('--dh',sb.offsetHeight+'px'))}
+}
+function buka(k,tutup){
+  const prev=opened;
+  opened=tutup&&opened===k?null:k;
+  document.querySelectorAll('#rute .card').forEach(c=>{const o=c.dataset.kddk===opened;if(o)isi(c);c.classList.toggle('open',o)});
+  const sb=$('sidebar'),was=sb.classList.contains('detail-mode');
+  syncDetail();
+  if(!opened&&was){const e=$('card-'+prev);requestAnimationFrame(()=>{sb.scrollTop=listScroll;if(e)e.scrollIntoView({block:'nearest'})})}
+}
+function tutupDetail(){if(opened)buka(opened,true)}
+// Urutan tombol: Navigasi, Edit, Copy, Ceklis, Hapus
+function aksi(p,nav){
+  const k=p.kddk;
+  return '<div class="ca">'+nav+kb('edit',k,'i-edit','Edit','','Edit')+kb('copy',k,'i-copy','Salin data','','Salin')+kb('done',k,'i-check','Tandai sudah dibaca','','Dibaca')+kb('delete',k,'i-trash','Hapus','del','Hapus')+printBtn(p)+'</div>';
+}
+function cardRute(p){
+  const nav='<a href="https://www.google.com/maps/dir/?api=1&destination='+parseFloat(p.lat)+','+parseFloat(p.lng)+'" target="_blank" rel="noopener" class="ib nav" title="Navigasi" aria-label="Navigasi">'+ic('i-navigate')+'<span>Arahkan</span></a>';
+  return mkCard(p,head(p),()=>rows(p)+aksi(p,nav));
+}
+function cardBad(p){
+  const nav='<button class="ib" disabled title="Tikor belum tersedia" aria-label="Navigasi">'+ic('i-navigate')+'<span>Arahkan</span></button>';
+  return mkCard(p,head(p),()=>rows(p)+'<div class="inv">'+ic('i-alert')+'<span>Tikor belum ada. Isi lewat tombol edit.</span></div>'+aksi(p,nav));
+}
+function salinTeks(t){
+  const lama=()=>new Promise((ok,no)=>{const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const h=document.execCommand('copy');a.remove();h?ok():no()});
+  return navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(t).catch(lama):lama();
+}
+function salin(k){
+  const p=data.find(x=>x.kddk===k);if(!p)return;
+  const isi=a=>a.map(x=>String(x==null?'':x).trim()).filter(x=>x&&x!=='-');
+  const atas=isi([p.nama,p.idpel]),bawah=isi([p.alamat]);
+  if(tg(p))bawah.push('Tagihan: '+rp(p.tagihan)+' ('+(+p.lbr||1)+' lembar)');
+  if(valid(p))bawah.push('https://www.google.com/maps?q='+p.lat+','+p.lng);
+  const t=[atas.join('\n'),bawah.join('\n')].filter(Boolean);
+  salinTeks(t.join('\n\n')).then(()=>toast('Data disalin','success')).catch(()=>toast('Gagal menyalin','error'));
+}
+function angkaUang(n){return Math.round(Number(n)||0).toLocaleString('id-ID')}
+let kwitansiAktif=null;
+function buatDataKwitansi(p){
+  const now=new Date(),pad=n=>String(n).padStart(2,'0');
+  const tanggal=pad(now.getDate())+'/'+pad(now.getMonth()+1)+'/'+now.getFullYear();
+  const jam=pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  const blth=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGU','SEP','OKT','NOV','DES'][now.getMonth()]+String(now.getFullYear()).slice(-2);
+  const nominal=Math.round(Number(p.tagihan)||0),admin=3000,total=nominal+admin;
+  const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const ref=()=>Array.from({length:18},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+  return {tanggal,jam,blth,idpel:p.idpel||'-',nama:p.nama||'-',tarifDaya:(p.tarif||'-')+'/'+(p.daya||'-')+'VA',nominal,admin,total,ref1:ref(),ref2:ref()};
+}
+function teksKwitansi(d){return `m-Payment
+${d.tanggal} ${d.jam}
+CKG_53704.PLN LEMAHABANG
+--------------------------------
+STRUK PEMBAYARAN TAGIHAN LISTRIK
+--------------------------------
+IDPEL       : ${d.idpel}
+NAMA        : ${d.nama}
+TARIF/DAYA  : ${d.tarifDaya}
+BL/TH       : ${d.blth}
+RP TAG PLN  : Rp ${angkaUang(d.nominal)}
+NO REF      : ${d.ref1}
+              ${d.ref2}
+
+PLN menyatakan struk ini sebagai
+   bukti pembayaran yang sah.
+
+ADMIN BANK  : Rp ${angkaUang(d.admin)}
+TOTAL BAYAR : Rp ${angkaUang(d.total)}
+
+           Terima Kasih
+ "Informasi Hubungi Call Center
+     123 atau PLN Terdekat:"
+              ---`;}
+function escapeKwitansi(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function inputKwitansi(field,value,inputmode='text'){
+  const e=escapeKwitansi;
+  return `<div class="kw-edit"><input type="text" inputmode="${inputmode}" value="${e(value)}" aria-label="Edit ${field}" oninput="ubahFieldKwitansi('${field}',this.value,this)"><span class="pencil">✎</span></div>`;
+}
+function ubahFieldKwitansi(field,value,el){
+  if(!kwitansiAktif)return;
+  if(field==='nominal'||field==='admin'){
+    const n=Math.max(0,parseInt(String(value).replace(/[^0-9]/g,''),10)||0);
+    kwitansiAktif[field]=n;
+    if(el){
+      // Format titik ribuan otomatis sambil mengetik, posisi kursor dijaga.
+      const pos=el.selectionStart==null?String(value).length:el.selectionStart;
+      const digitsBefore=String(value).slice(0,pos).replace(/[^0-9]/g,'').length;
+      const txt=String(value).replace(/[^0-9]/g,'')===''?'':angkaUang(n);
+      el.value=txt;
+      let c=0,np=txt.length;
+      if(digitsBefore===0)np=0;
+      else for(let i=0;i<txt.length;i++){if(/[0-9]/.test(txt[i]))c++;if(c===digitsBefore){np=i+1;break}}
+      try{el.setSelectionRange(np,np)}catch(e){}
+    }
+    kwitansiAktif.total=(Number(kwitansiAktif.nominal)||0)+(Number(kwitansiAktif.admin)||0);
+    const total=$('kwTotal');if(total)total.textContent='Rp '+angkaUang(kwitansiAktif.total);
+  }else if(field==='blth'){
+    kwitansiAktif.blth=value.toUpperCase();
+  }
+  kwitansiCanvasSiap=null;
+}
+
+function tampilkanPreviewKwitansi(d){
+  const e=escapeKwitansi;
+  $('kwPaper').innerHTML=`<div class="kw-center"><div class="kw-brand">m-Payment</div><div>${e(d.tanggal)} ${e(d.jam)}</div><div>CKG_53704.PLN LEMAHABANG</div></div>
+  <div class="kw-rule"></div><div class="kw-title">STRUK PEMBAYARAN TAGIHAN LISTRIK</div><div class="kw-rule"></div>
+  <div class="kw-grid"><span>IDPEL</span><span>:</span><b>${e(d.idpel)}</b><span>NAMA</span><span>:</span><b>${e(d.nama)}</b><span>TARIF/DAYA</span><span>:</span><b>${e(d.tarifDaya)}</b><span>BL/TH</span><span>:</span><div class="kw-edit-cell">${inputKwitansi('blth',d.blth)}</div><span>RP TAG PLN</span><span>:</span><div class="kw-edit-cell kw-currency"><span>Rp</span>${inputKwitansi('nominal',angkaUang(d.nominal),'numeric')}</div><span>NO REF</span><span>:</span><b>${e(d.ref1)}<br>${e(d.ref2)}</b></div>
+  <div class="kw-statement">PLN menyatakan struk ini sebagai<br>bukti pembayaran yang sah.</div>
+  <div class="kw-grid"><span>ADMIN BANK</span><span>:</span><div class="kw-edit-cell kw-currency"><span>Rp</span>${inputKwitansi('admin',angkaUang(d.admin),'numeric')}</div><span class="kw-total">TOTAL BAYAR</span><span>:</span><b class="kw-total" id="kwTotal">Rp ${angkaUang(d.total)}</b></div>
+  <div class="kw-foot">Terima Kasih<br><br>"Informasi Hubungi Call Center<br>123 atau PLN Terdekat:"<br>---</div>`;
+  $('kwModal').classList.add('show');
+  // Beri waktu browser menampilkan preview sebelum proses render gambar dimulai.
+  kwitansiCanvasSiap=null;
+  const btn=$('kwCancel');
+  if(btn){btn.disabled=false;btn.textContent='Download';}
+  // Mulai setelah preview sempat tampil, tanpa jeda panjang atau status "Menyiapkan".
+}
+function tutupPreviewKwitansi(){ $('kwModal').classList.remove('show');kwitansiCanvasSiap=null;kwitansiDownloadDiminta=false;kwitansiRenderId++;}
+function cetakPembayaran(k){
+  const p=byK.get(k)||data.find(x=>x.kddk===k);
+  if(!p||!p.idpel){toast('Data IDPEL tidak tersedia','error');return}
+  if(!tg(p)){toast('Pelanggan ini tidak memiliki tagihan','info');return}
+  kwitansiAktif=buatDataKwitansi(p);
+  tampilkanPreviewKwitansi(kwitansiAktif);
+}
+
+let kwitansiCanvasSiap=null,kwitansiRenderId=0,kwitansiDownloadDiminta=false;
+async function siapkanDownloadKwitansi(){
+  const btn=$('kwCancel'),paper=$('kwPaper');
+  if(!paper||!$('kwModal').classList.contains('show'))return;
+  const renderId=++kwitansiRenderId;
+  kwitansiCanvasSiap=null;
+  let cleanPaper=null;
+  try{
+    if(typeof html2canvas!=='function')throw new Error('Fitur gambar belum termuat. Periksa koneksi internet lalu coba lagi.');
+    cleanPaper=paper.cloneNode(true);
+    cleanPaper.querySelectorAll('.kw-edit').forEach(edit=>{
+      const input=edit.querySelector('input');
+      const plain=document.createElement('span');
+      plain.className='kw-download-text';
+      plain.textContent=input?input.value:edit.textContent;
+      edit.replaceWith(plain);
+    });
+    Object.assign(cleanPaper.style,{position:'fixed',left:'-10000px',top:'0',width:'360px',height:'auto',minHeight:'600px',fontSize:'13.3px',padding:'30px 6% 26px',aspectRatio:'auto',background:'#fff',color:'#111',boxShadow:'none'});
+    cleanPaper.querySelectorAll('.kw-grid').forEach(g=>{g.style.rowGap='7px'});
+    document.body.appendChild(cleanPaper);
+    const canvas=await html2canvas(cleanPaper,{scale:2,width:360,height:cleanPaper.offsetHeight,windowWidth:360,windowHeight:cleanPaper.offsetHeight,backgroundColor:'#ffffff',useCORS:false,logging:false});
+    if(renderId!==kwitansiRenderId)return;
+    kwitansiCanvasSiap=canvas;
+    if(btn){btn.disabled=false;btn.textContent='Download';}
+    if(kwitansiDownloadDiminta){
+      kwitansiDownloadDiminta=false;
+      unduhCanvasKwitansi(canvas);
+    }
+  }catch(err){
+    if(renderId===kwitansiRenderId){
+      if(btn){btn.disabled=false;btn.textContent='Download';}
+      console.error(err);
+      toast(err.message||'Gagal menyiapkan gambar kwitansi','error');
+    }
+  }finally{
+    if(cleanPaper)cleanPaper.remove();
+  }
+}
+function unduhCanvasKwitansi(canvas){
+  try{
+    const id=(kwitansiAktif&&kwitansiAktif.idpel)||'Pelanggan';
+    const link=document.createElement('a');
+    link.download='Kwitansi_Pembayaran_'+String(id).replace(/[^a-zA-Z0-9_-]/g,'')+'.jpg';
+    link.href=canvas.toDataURL('image/jpeg',0.9);
+    document.body.appendChild(link);link.click();link.remove();
+    toast('Kwitansi berhasil diunduh','success');
+  }catch(err){
+    toast(err.message||'Gagal mengunduh kwitansi','error');
+  }
+}
+function downloadPreviewKwitansi(){
+  // Gambar dibuat hanya saat tombol Download diketuk (tidak lagi tiap ketikan).
+  const btn=$('kwCancel');
+  if(btn){btn.disabled=true;btn.textContent='Memproses...';}
+  kwitansiDownloadDiminta=true;
+  requestAnimationFrame(()=>setTimeout(siapkanDownloadKwitansi,30));
+}
+
+function kirimKwitansiRawBT(){
+  if(!kwitansiAktif)return;
+
+  // Siapkan teks secara langsung lalu panggil menu share pada gesture klik yang sama.
+  // Jangan menunggu Promise navigator.share: pada Android, Promise dapat selesai
+  // setelah lembar berbagi ditutup, sehingga tombol tidak perlu dibuat loading.
+  const isiStruk=teksKwitansi(kwitansiAktif);
+
+  if(navigator.share){
+    try{
+      const proses=navigator.share({title:'Struk Pembayaran PLN',text:isiStruk});
+      if(proses&&typeof proses.catch==='function'){
+        proses.catch(e=>{
+          if(e&&e.name!=='AbortError')toast('Gagal membuka menu berbagi.','error');
+        });
+      }
+    }catch(e){
+      toast('Gagal membuka menu berbagi.','error');
+    }
+    return;
+  }
+
+  // Fallback: salin teks tanpa menahan tombol.
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(isiStruk)
+      .then(()=>toast('Teks struk disalin. Silakan tempel ke WhatsApp atau aplikasi printer.','success'))
+      .catch(()=>toast('Gagal menyalin struk.','error'));
+  }else{
+    toast('Fitur berbagi tidak tersedia di perangkat ini.','error');
+  }
+}
+
+function onRute(e){
+  if(e.target.closest('.nav'))return;
+  const a=e.target.closest('[data-action]');
+  if(a){e.preventDefault();e.stopPropagation();const k=a.dataset.kddk,x=a.dataset.action;
+    if(x==='edit')editModal(k);else if(x==='copy')salin(k);else if(x==='done')toggleDone(k);else if(x==='print')cetakPembayaran(k);else hapus(k);return}
+  const c=e.target.closest('.card');if(c&&c.dataset.kddk){buka(c.dataset.kddk,true);if(opened)fokus(opened)}
+}
+function mulaiSusunRute(){
+  if(!cur.some(valid)){toast('Belum ada pelanggan dengan tikor','info');return}
+  tampil(true);
+}
+function hilangkanRute(){if(!aktif)return;clearRoutes();aktif=false;tombol();toast('Rute disembunyikan','info')}
+
+/* ===== GPS & CRUD ===== */
+function refreshCard(k){
+  byK=new Map(data.map(x=>[x.kddk,x]));
+  const p=byK.get(k),c=$('card-'+k);if(!p||!c)return;
+  c.dataset.s=hay(p);c.querySelector('h4').textContent=p.nama;c.querySelector('.cs').innerHTML=sub(p);
+  const d=c.querySelector('.more');if(d){const v=d.querySelectorAll('.ir span');v[0].textContent=p.kddk;v[1].textContent=val(p.idpel)||'-';v[2].textContent=val(p.noHp)||'-'}
+  const m=markers.get(k);
+  if(m)m.getPopup().setHTML(stepHtml(p));
+}
+function openModal(m,p){
+  mode=m;const e=m==='edit';
+  $('mT').textContent=e?'Edit Pelanggan':'Tambah Pelanggan';$('mS').textContent=e?'Ubah data pelanggan':'Isi data pelanggan baru';
+  $('iRbm').value=(p&&p.rbm)||'';$('iLkh').value=(p&&p.lkh)||'';$('iRbm').readOnly=$('iLkh').readOnly=e;
+  $('iIdpel').value=(p&&p.idpel)||'';$('iNama').value=(p&&p.nama)||'';$('iAlamat').value=(p&&p.alamat)||'';$('iHp').value=(p&&p.noHp)||'';
+  const ok=p&&valid(p);$('iLat').value=ok?p.lat:'';$('iLng').value=ok?p.lng:'';
+  const g=$('btnGps');g.innerHTML=ic('i-locate')+'<span>Ambil Titik GPS Saya</span>';g.classList.remove('success');g.disabled=false;
+  const b=$('btnSimpan');b.disabled=false;b.textContent=e?'Simpan Perubahan':'Simpan Data';
+  $('cReq').style.display=e?'none':'inline';$('cOpt').style.display=e?'inline':'none';
+  $('pelModal').classList.add('show');
+}
+function editModal(k){const p=data.find(x=>x.kddk===k);if(!p){toast('Pelanggan tidak ditemukan','error');return}openModal('edit',p)}
+const closePel=()=>$('pelModal').classList.remove('show');
+let gpsDot=null;
+function isiTitik(la,ln){
+  $('iLat').value=la.toFixed(7);$('iLng').value=ln.toFixed(7);
+  const b=$('btnGps');b.innerHTML=ic('i-check')+'<span>Titik Dipilih</span>';b.classList.add('success');
+}
+function ambilLokasi(){
+  if(!navigator.geolocation){toast('HP tidak mendukung GPS','error');return}
+  const b=$('btnGps'),o=b.innerHTML,back=()=>{b.innerHTML=o;b.disabled=false};
+  b.innerHTML=ic('i-loader','loading')+'<span>Mencari GPS...</span>';b.disabled=true;
+  navigator.geolocation.getCurrentPosition(p=>{
+    back();
+    if(!$('pelModal').classList.contains('show'))return;
+    const la=p.coords.latitude,ln=p.coords.longitude;
+    if(!map){isiTitik(la,ln);toast('Peta tidak tersedia, titik GPS langsung dipakai','info');return}
+    mulaiPilih(la,ln);
+  },()=>{back();toast('Gagal ambil GPS','error')},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
+}
+const tulisXY=()=>{const c=map.getCenter();$('pickXY').textContent=c.lat.toFixed(7)+', '+c.lng.toFixed(7)};
+function mulaiPilih(la,ln){
+  $('pelModal').classList.remove('show');document.body.classList.add('picking');
+  markers.forEach(m=>{const o=m.getPopup();if(o&&o.isOpen())o.remove()});
+  try{
+    map.resize();map.jumpTo({center:[ln,la],zoom:19,pitch:0,bearing:0});
+    const d=document.createElement('div');d.className='gdot';
+    gpsDot=new maplibregl.Marker({element:d}).setLngLat([ln,la]).addTo(map);
+    map.on('move',tulisXY);tulisXY();
+  }catch(e){console.error(e);selesaiPilih();isiTitik(la,ln)}
+}
+function selesaiPilih(){
+  if(gpsDot){gpsDot.remove();gpsDot=null}
+  map.off('move',tulisXY);document.body.classList.remove('picking');
+  $('pelModal').classList.add('show');
+}
+const batalPilih=()=>selesaiPilih();
+// Ceklis: pakai titik di tengah layar lalu langsung simpan
+function simpanPilih(){
+  const c=map.getCenter();selesaiPilih();isiTitik(c.lat,c.lng);simpan();
+}
+function simpan(){
+  const v=i=>$(i).value.trim(),rbm=v('iRbm').replace(/\s/g,'').toUpperCase(),raw=v('iLkh'),lkh=raw?raw.padStart(5,'0'):'',k=rbm+lkh,idpel=v('iIdpel'),nama=v('iNama'),alamat=v('iAlamat'),noHp=v('iHp'),
+        lat=parseFloat(v('iLat')),lng=parseFloat(v('iLng')),has=!isNaN(lat)&&!isNaN(lng),ed=mode==='edit';
+  if(!rbm||!lkh||!nama){toast('Isi RBM, LKH, dan Nama','error');return}
+  if(!ed&&!/^\d{5}$/.test(lkh)){toast('LKH harus angka, maksimal 5 digit','error');return}
+  if(!ed&&data.some(p=>p.kddk===k)){toast('RBM-LKH sudah terdaftar','error');return}
+  if(!ed&&!has){toast('Ambil Titik GPS terlebih dahulu','error');return}
+  const b=$('btnSimpan'),lbl=ed?'Simpan Perubahan':'Simpan Data',fail=()=>{b.disabled=false;b.textContent=lbl};
+  b.disabled=true;b.innerHTML=ic('i-loader','loading')+'<span>Menyimpan...</span>';
+  const pl={action:ed?'updateCustomer':'addCustomer',kddk:k,idpel,nama,alamat,noHp};if(has){pl.lat=lat;pl.lng=lng}
+  post(pl).then(res=>{
+    if(res.status!=='success'){toast(res.message||'Gagal','error');fail();return}
+    closePel();
+    if(ed){
+      const i=data.findIndex(p=>p.kddk===k);if(i<0){ambilData(true);return}
+      const o=data[i],ch=has&&(isNaN(parseFloat(o.lat))||isNaN(parseFloat(o.lng))||Math.abs(o.lat-lat)>1e-9||Math.abs(o.lng-lng)>1e-9);
+      data[i]=Object.assign({},o,{idpel,nama,alamat,noHp});if(has){data[i].lat=lat;data[i].lng=lng}
+      saveCache(data);
+      if(aktif&&!ch){refreshCard(k);toast('Data diperbarui','success')}else refresh('Data diperbarui');
+      return;
+    }
+    data.push({kddk:k,rbm,lkh,idpel,nama,alamat,tarif:'',daya:'',noHp,lat,lng,wilayah:rbm});
+    saveCache(data);refresh('Pelanggan ditambahkan');
+  }).catch(e=>{console.error(e);toast('Error koneksi','error');fail()});
+}
+async function hapus(k){
+  if(!await ask('Hapus Pelanggan?','Data pelanggan dengan RBM-LKH '+k+' akan dihapus permanen.','Ya, Hapus'))return;
+  post({action:'deleteCustomer',kddk:k}).then(res=>{
+    if(res.status!=='success'){toast(res.message||'Gagal','error');return}
+    data=data.filter(p=>p.kddk!==k);delete done[k];saveDone();saveCache(data);refresh('Pelanggan dihapus');
+  }).catch(()=>toast('Error koneksi','error'));
+}
+function toggleSidebar(){
+  document.body.classList.toggle('hide-sidebar');
+  setTimeout(()=>{if(map)map.resize()},80);
+}
+
+/* ===== Init ===== */
+$('kwModal').addEventListener('click',e=>{if(e.target===$('kwModal'))tutupPreviewKwitansi()});
+[['wilModal',closeWil],['pelModal',closePel],['confirmModal',()=>closeConfirm(false)]].forEach(a=>$(a[0]).addEventListener('click',e=>{if(e.target===e.currentTarget)a[1]()}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('kwModal').classList.contains('show')){tutupPreviewKwitansi();return}if(document.body.classList.contains('picking')){batalPilih();return}if(!$('wilModal').classList.contains('show')&&!$('pelModal').classList.contains('show')&&!$('confirmModal').classList.contains('show')&&opened){tutupDetail();return}closeWil();closePel();closeConfirm(false)}});
+$('rute').addEventListener('click',onRute);
+$('rute').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();e.target.click()}});
+$('chkSemua').addEventListener('change',e=>{dAll=e.target.checked;draftW=new Set();wilList()});
+window.addEventListener('online',net);window.addEventListener('offline',net);
+window.addEventListener('error',()=>setTimeout(hideSplash,300));
+window.addEventListener('unhandledrejection',()=>setTimeout(hideSplash,300));
+loadDone();net();wilLabel();setTimeout(hideSplash,3500);
+const start=()=>{requestAnimationFrame(initMap);setTimeout(()=>ambilData(false),100)};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+</script>
+
+
+
+</body>
+</html>
