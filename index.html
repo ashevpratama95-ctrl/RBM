@@ -388,6 +388,24 @@ input[type=range].rg::-moz-range-thumb{width:22px;height:22px;border-radius:50%;
 .fs-sm .fg input{height:40px;padding:0 12px;border-radius:12px;font-size:14px}
 .fg input:read-only{background:#fff}
 </style>
+<style>
+.pop-f{display:flex;gap:8px;overflow-x:auto;margin:6px 0;padding-top:2px}.pop-f:empty{display:none}
+.fw{position:relative;flex:none}.fw img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.fw button{position:absolute;top:0;right:0;width:24px;height:24px;border:0;border-radius:50%;background:#dc2626;color:#fff;font-size:16px;line-height:1}
+.fa{flex:none;width:64px;height:64px;border:2px dashed #94a3b8;border-radius:8px;background:none;color:inherit;font-size:28px}
+.fs-m{position:fixed;inset:0;z-index:99999;background:rgba(30,41,59,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px}
+.fs-m>div{width:100%;max-width:400px;background:#fff;color:#1e3a5f;border-radius:18px;padding:18px}
+.fs-h{display:flex;align-items:center;gap:10px;padding-bottom:13px;border-bottom:1px solid #e8eef4}.fs-h h4{flex:1;margin:0;font-size:19px;font-weight:800}
+.fs-i{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:11px;background:#f1f6fa;border:1px solid #e2eaf2;color:#3b9fe0}.fs-i svg{width:22px;height:22px}
+.fs-x{align-self:flex-start;flex:none;width:32px;height:32px;padding:7px;border:1px solid #e2eaf2;border-radius:50%;background:#f1f5f9;color:#475569}.fs-x svg{width:100%;height:100%;display:block}
+.fs-m p{margin:14px 0 18px;font-size:14px;line-height:1.5;color:#718096}
+.fs-r{display:flex;gap:10px}.fs-r button{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;height:56px;border:0;border-radius:14px;color:#fff;font-size:16px;font-weight:700}
+.fs-r button:first-child{background:linear-gradient(135deg,#2196f3,#1565c0)}.fs-r button:last-child{background:linear-gradient(135deg,#16b364,#087a43)}.fs-r svg{width:21px;height:21px}
+.fc{display:block;width:100%;margin-top:8px;padding:11px;border:1px solid #94a3b8;border-radius:10px;background:none;color:inherit;font-weight:600}
+.fs-pin{width:100%;box-sizing:border-box;padding:12px;margin-bottom:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px;background:#fff;color:#111}
+.fs-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fs-g button{padding:13px 6px;border:0;border-radius:12px;background:#1565c0;color:#fff;font-weight:700}
+.fv{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center}.fv img{max-width:100%;max-height:100%}
+</style>
 </head>
 <body class="hide-sidebar">
 <div id="splash">
@@ -447,6 +465,7 @@ input[type=range].rg::-moz-range-thumb{width:22px;height:22px;border-radius:50%;
   <div class="tb">
     <div class="sr">
       <div class="sch"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="q" placeholder="Cari nama, IDPEL, alamat" aria-label="Cari pelanggan" oninput="cari()"></div>
+      <button type="button" class="tl" onclick="menuCadangan()" title="Cadangan foto" aria-label="Cadangan foto"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 01-.6-9.96A6 6 0 0118 9.5a4.25 4.25 0 01-.5 8.5M12 20v-8m-3 3l3-3 3 3"/></svg></button>
       <button type="button" id="btnRefresh" class="tl" onclick="ambilData(true)" title="Refresh data" aria-label="Refresh data"><svg class="icon"><use href="#i-refresh"/></svg></button>
       <button type="button" id="btnRute" class="tl" onclick="toggleRute()" title="Tampilkan Rute" aria-label="Tampilkan Rute" aria-pressed="false" disabled><svg class="icon"><use href="#i-route"/></svg></button>
       <button type="button" id="btnTg" class="tl" onclick="toggleTg()" title="Hanya yang punya tagihan" aria-label="Filter tagihan" aria-pressed="false"><svg class="icon"><use href="#i-wallet"/></svg></button>
@@ -484,6 +503,13 @@ input[type=range].rg::-moz-range-thumb{width:22px;height:22px;border-radius:50%;
   <div class="fs"><h5>Titik lokasi <span id="cReq" class="req">*</span><span id="cOpt" class="opt" style="display:none">(opsional saat edit)</span></h5>
     <div class="cr"><input type="text" id="iLat" placeholder="Latitude" readonly><input type="text" id="iLng" placeholder="Longitude" readonly></div>
     <button id="btnGps" class="gps" type="button" onclick="ambilLokasi()"><svg class="icon"><use href="#i-locate"/></svg><span>Ambil Titik GPS Saya</span></button>
+  </div>
+  <div class="fs" id="fsFoto" style="display:none"><h5>Foto kWh &amp; rumah</h5>
+    <div class="pop-f" id="fotoEdit"></div>
+    <small style="opacity:.7">Foto langsung tersimpan di HP ini.</small>
+    <input type="file" id="iRestore" accept=".json,application/json" hidden onchange="restoreFile(this)">
+    <input type="file" id="iFoto" accept="image/*" multiple hidden onchange="tambahFoto(this)">
+    <input type="file" id="iKamera" accept="image/*" capture="environment" hidden onchange="tambahFoto(this)">
   </div>
   <div class="bgp"><button class="b1" onclick="closePel()">Batal</button><button class="b2" id="btnSimpan" onclick="simpan()">Simpan Data</button></div>
 </div></div>
@@ -852,6 +878,7 @@ const stepHtml=p=>{
     +'<div class="pop-n">'+esc(p.nama)+'</div><div class="pop-a">'+esc(val(p.alamat)||'Alamat belum diisi')+'</div>'
     +'<div class="pop-g"><div><small>IDPEL</small><b>'+esc(val(p.idpel)||'-')+'</b></div><div><small>No HP</small><b>'+esc(val(p.noHp)||'-')+'</b></div></div>'
     +(tg(p)?'<div class="pop-t"><span>Tunggakan · '+(+p.lbr||1)+' lembar</span><b>'+rp(p.tagihan)+'</b></div>':'')
+    +'<div class="pop-f" data-foto="'+esc(p.kddk)+'"></div>'
     +'<div class="pop-b">'+nav+'<button type="button" data-kddk="'+esc(p.kddk)+'" onclick="scrollKe(this.dataset.kddk)">'+ic('i-list')+'Detail</button></div></div>';
 };
 function fit(c){if(!map||!c.length||follow||skipFit)return;try{const b=new maplibregl.LngLatBounds(c[0],c[0]);c.forEach(x=>b.extend(x));map.fitBounds(b,{padding:40,maxZoom:17})}catch(e){}}
@@ -876,6 +903,140 @@ function scrollKe(k){
   if(document.body.classList.contains('hide-sidebar'))toggleSidebar();
   requestAnimationFrame(()=>{const sb=$('sidebar');sb.scrollTop=0;document.documentElement.style.setProperty('--dh',sb.offsetHeight+'px')});
 }
+
+/* ===== Foto pelanggan (disimpan di HP / IndexedDB) ===== */
+let dbP=null,fotoK='';
+const dbFoto=()=>dbP||(dbP=new Promise((ok,no)=>{const r=indexedDB.open('pln_foto',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('foto',{keyPath:'id',autoIncrement:true}).createIndex('k','k');
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbP=null;no(r.error)}}));
+async function txFoto(mode,fn){const db=await dbFoto();return new Promise((ok,no)=>{const t=db.transaction('foto',mode),r=fn(t.objectStore('foto'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})}
+const ambilFoto=k=>txFoto('readonly',st=>st.index('k').getAll(k));
+async function isiFoto(el){
+  const k=el.dataset.foto||fotoK,edit=el.id==='fotoEdit';
+  try{
+    const list=await ambilFoto(k);if(edit&&k!==fotoK)return;
+    el.innerHTML='';
+    list.forEach(f=>{const w=document.createElement('div');w.className='fw';const i=new Image();i.src=f.img;i.alt='Foto pelanggan';i.onclick=()=>lihatFoto(f.img);w.appendChild(i);
+      if(edit){const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Hapus foto');x.onclick=()=>hapusFoto(f.id);w.appendChild(x)}
+      el.appendChild(w)});
+    if(edit){const b=document.createElement('button');b.type='button';b.className='fa';b.textContent='+';b.setAttribute('aria-label','Tambah foto');b.onclick=pilihSumber;el.appendChild(b)}
+  }catch(e){console.error(e);toast('Foto gagal dibuka','error')}
+}
+function pilihSumber(){
+  const d=document.createElement('div');d.className='fs-m';
+  const sv=(g,f)=>'<svg viewBox="0 0 24 24" fill="'+(f?'currentColor':'none')+'" stroke="'+(f?'none':'currentColor')+'" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">'+g+'</svg>';
+  const kam=sv('<path fill-rule="evenodd" d="M9 4h6l1.6 2.5H20a2 2 0 012 2V18a2 2 0 01-2 2H4a2 2 0 01-2-2V8.5a2 2 0 012-2h3.4zM12 8.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zm0 2a2.5 2.5 0 110 5 2.5 2.5 0 010-5z"/>',1);
+  const gal=sv('<path fill-rule="evenodd" d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zm1 14h12l-4-5-3 3.5-2-2z"/>',1);
+  d.innerHTML='<div><div class="fs-h"><span class="fs-i">'+kam+'</span><h4>Pilih sumber foto</h4><button type="button" class="fs-x" aria-label="Batal">'+sv('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></div>'
+    +'<p>Ambil foto kWh meter atau rumah menggunakan kamera atau pilih galeri jika sudah tersedia di perangkat.</p><div class="fs-r">'
+    +'<button type="button" data-i="iKamera">'+kam+'<span>Kamera</span></button><button type="button" data-i="iFoto">'+gal+'<span>Galeri</span></button></div></div>';
+  d.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==d)return;d.remove();if(b&&b.dataset.i)$(b.dataset.i).click()};
+  document.body.appendChild(d);
+}
+function siapFoto(){
+  const ed=mode==='edit';$('fsFoto').style.display=ed?'':'none';if(!ed)return;
+  const l=$('iLkh').value.trim();fotoK=$('iRbm').value.replace(/\s/g,'').toUpperCase()+(l?l.padStart(5,'0'):'');
+  $('fotoEdit').innerHTML='';isiFoto($('fotoEdit'));
+}
+const kecilkan=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();
+  i.onload=()=>{const r=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*r);c.height=Math.round(i.height*r);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};
+  i.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Gambar tidak terbaca'))};i.src=u});
+const segarkanFoto=()=>{isiFoto($('fotoEdit'));document.querySelectorAll('[data-foto="'+CSS.escape(fotoK)+'"]').forEach(isiFoto)};
+async function tambahFoto(inp){
+  const k=fotoK,files=[...inp.files];inp.value='';if(!files.length)return;
+  try{
+    for(const f of files){const img=await kecilkan(f);await txFoto('readwrite',st=>st.add({k,img,ts:Date.now(),uid:uidFoto()}))}
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+    toast('Foto tersimpan','success');sinkronFoto();
+  }catch(e){console.error(e);toast('Gagal menyimpan foto','error')}
+  segarkanFoto();
+}
+async function hapusFoto(id){
+  if(!window.confirm('Hapus foto ini?'))return;
+  try{const f=await txFoto('readonly',st=>st.get(id));await txFoto('readwrite',st=>st.delete(id));catatHapus(f);sinkronFoto()}catch(e){toast('Gagal menghapus foto','error')}
+  segarkanFoto();
+}
+async function hapusFotoPelanggan(k){try{for(const f of await ambilFoto(k)){await txFoto('readwrite',st=>st.delete(f.id));catatHapus(f)}sinkronFoto()}catch(e){console.error(e)}}
+function lihatFoto(src){const d=document.createElement('div');d.className='fv';const i=new Image();i.src=src;d.appendChild(i);d.onclick=()=>d.remove();document.body.appendChild(d)}
+new MutationObserver(()=>document.querySelectorAll('[data-foto]:not([data-isi])').forEach(el=>{el.dataset.isi=1;isiFoto(el)})).observe(document.body,{childList:true,subtree:true});
+
+/* ===== Cadangan foto: Google Drive + file ===== */
+const PINK='pln_foto_pin',HK='pln_foto_hapus';
+const baca=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const tulis=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const uidFoto=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const semuaFoto=()=>txFoto('readonly',st=>st.getAll());
+const simpanFoto=f=>txFoto('readwrite',st=>st.put(f));
+function catatHapus(f){if(f&&f.uid)tulis(HK,[...baca(HK,[]),{k:f.k,uid:f.uid}])}
+async function kirimFoto(action,d){
+  const r=await post(Object.assign({action,pin:baca(PINK,'')},d));
+  if(r.status!=='success')throw new Error(r.message||'Gagal');
+  return r.data;
+}
+let sinkron=false,ulang=false;
+async function sinkronFoto(lapor){
+  if(!baca(PINK,'')){if(lapor)toast('Isi PIN dulu','error');return}
+  if(sinkron){ulang=true;return}sinkron=true;
+  try{
+    for(const h of baca(HK,[])){await kirimFoto('fotoDelete',h);tulis(HK,baca(HK,[]).filter(x=>x.uid!==h.uid))}
+    for(const f of await semuaFoto()){
+      if(f.up)continue;
+      if(!f.uid){f.uid=uidFoto();await simpanFoto(f)}
+      await kirimFoto('fotoUpload',{k:f.k,uid:f.uid,img:f.img});
+      const baru=await txFoto('readonly',st=>st.get(f.id));if(baru){baru.up=true;await simpanFoto(baru)}
+    }
+    if(lapor)toast('Semua foto sudah dicadangkan','success');
+  }catch(e){console.error(e);ulang=false;toast('Cadangan Drive: '+e.message,'error')}
+  finally{sinkron=false;if(ulang){ulang=false;sinkronFoto()}}
+}
+async function tarikDrive(){
+  if(!baca(PINK,'')){toast('Isi PIN dulu','error');return}
+  toast('Mengambil foto dari Drive...','info');
+  try{
+    const punya=new Set((await semuaFoto()).map(f=>f.uid)),hapus=new Set(baca(HK,[]).map(h=>h.uid));let n=0;
+    for(const x of await kirimFoto('fotoList')){
+      if(punya.has(x.uid)||hapus.has(x.uid))continue;
+      const d=await kirimFoto('fotoGet',x);await txFoto('readwrite',st=>st.add({k:x.k,uid:x.uid,img:d.img,ts:Date.now(),up:true}));n++;
+    }
+    toast(n+' foto dipulihkan','success');segarkanSemua();
+  }catch(e){console.error(e);toast('Gagal ambil dari Drive: '+e.message,'error')}
+}
+async function backupFile(){
+  try{
+    const list=(await semuaFoto()).map(f=>({k:f.k,uid:f.uid||uidFoto(),img:f.img,ts:f.ts}));
+    if(!list.length){toast('Belum ada foto','info');return}
+    const u=URL.createObjectURL(new Blob([JSON.stringify({foto:list})],{type:'application/json'})),a=document.createElement('a');
+    a.href=u;a.download='backup_foto_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  }catch(e){console.error(e);toast('Backup gagal','error')}
+}
+async function restoreFile(inp){
+  const file=inp.files[0];inp.value='';if(!file)return;
+  try{
+    const list=JSON.parse(await file.text()).foto,punya=new Set((await semuaFoto()).map(f=>f.uid));let n=0;
+    for(const f of list){
+      if(punya.has(f.uid)||!f.k||!/^data:image\//.test(f.img))continue;
+      await txFoto('readwrite',st=>st.add({k:f.k,uid:f.uid,img:f.img,ts:f.ts}));punya.add(f.uid);n++;
+    }
+    toast(n+' foto dipulihkan','success');segarkanSemua();sinkronFoto();
+  }catch(e){console.error(e);toast('File backup tidak valid','error')}
+}
+const segarkanSemua=()=>document.querySelectorAll('[data-foto],#fotoEdit').forEach(el=>{if(el.offsetParent)isiFoto(el)});
+function menuCadangan(){
+  const d=document.createElement('div');d.className='fs-m';
+  d.innerHTML='<div><div class="fs-h"><h4>Cadangan foto</h4><button type="button" class="fs-x" aria-label="Tutup">×</button></div>'
+    +'<p>Masukkan PIN untuk cadangan otomatis ke Google Drive.</p><input type="password" inputmode="numeric" class="fs-pin" placeholder="PIN">'
+    +'<div class="fs-g"><button type="button" data-a="kirim">Simpan PIN &amp; kirim</button><button type="button" data-a="tarik">Ambil dari Drive</button><button type="button" data-a="backup">Backup file</button><button type="button" data-a="restore">Restore file</button></div></div>';
+  const pin=d.querySelector('input');pin.value=baca(PINK,'');
+  d.onclick=e=>{
+    const b=e.target.closest('button');if(!b){if(e.target===d)d.remove();return}
+    const a=b.dataset.a;if(a==='kirim'||a==='tarik')tulis(PINK,pin.value.trim());
+    d.remove();
+    if(a==='kirim')sinkronFoto(true);else if(a==='tarik')tarikDrive();else if(a==='backup')backupFile();else if(a==='restore')$('iRestore').click();
+  };
+  document.body.appendChild(d);
+}
+window.addEventListener('online',()=>sinkronFoto());
+setTimeout(()=>{if(baca(PINK,''))sinkronFoto()},3000);
 
 /* ===== Data ===== */
 function ambilData(force){
@@ -960,7 +1121,7 @@ const head=p=>'<div class="box"><div class="ch"><div class="who"><div class="nr"
 const kb=(a,k,i,t,x,l)=>'<button class="ib '+(x||'')+'" data-action="'+a+'" data-kddk="'+esc(k)+'" title="'+t+'" aria-label="'+t+'">'+ic(i)+'<span>'+l+'</span></button>';
 let opened=null;
 function mkCard(p,html,detail){const c=document.createElement('div');c.className='card'+(p.kddk===opened?' open':'');c.id='card-'+p.kddk;c.dataset.kddk=p.kddk;c.dataset.s=hay(p);c.tabIndex=0;c.innerHTML=html;c.detail=detail;if(p.kddk===opened)isi(c);return c}
-function isi(c){if(!c.detail||c.querySelector('.more'))return;c.querySelector('.box').insertAdjacentHTML('beforeend','<div class="more">'+c.detail()+'</div>');const b=c.querySelector('[data-action=done]');if(b)b.classList.toggle('on',!!done[c.dataset.kddk])}
+function isi(c){if(!c.detail||c.querySelector('.more'))return;c.querySelector('.box').insertAdjacentHTML('beforeend','<div class="more">'+c.detail()+'<div class="pop-f" data-foto="'+esc(c.dataset.kddk)+'"></div></div>');const b=c.querySelector('[data-action=done]');if(b)b.classList.toggle('on',!!done[c.dataset.kddk])}
 let listScroll=0;
 function syncDetail(){
   const sb=$('sidebar');
@@ -1208,7 +1369,7 @@ function refreshCard(k){
   if(m)m.getPopup().setHTML(stepHtml(p));
 }
 function openModal(m,p){
-  mode=m;const e=m==='edit';
+  mode=m;const e=m==='edit';setTimeout(siapFoto,0);
   $('mT').textContent=e?'Edit Pelanggan':'Tambah Pelanggan';$('mS').textContent=e?'Ubah data pelanggan':'Isi data pelanggan baru';
   $('iRbm').value=(p&&p.rbm)||'';$('iLkh').value=(p&&p.lkh)||'';$('iRbm').readOnly=$('iLkh').readOnly=e;
   $('iIdpel').value=(p&&p.idpel)||'';$('iNama').value=(p&&p.nama)||'';$('iAlamat').value=(p&&p.alamat)||'';$('iHp').value=(p&&p.noHp)||'';
@@ -1287,7 +1448,7 @@ async function hapus(k){
   if(!await ask('Hapus Pelanggan?','Data pelanggan dengan RBM-LKH '+k+' akan dihapus permanen.','Ya, Hapus'))return;
   post({action:'deleteCustomer',kddk:k}).then(res=>{
     if(res.status!=='success'){toast(res.message||'Gagal','error');return}
-    data=data.filter(p=>p.kddk!==k);delete done[k];saveDone();saveCache(data);refresh('Pelanggan dihapus');
+    data=data.filter(p=>p.kddk!==k);delete done[k];saveDone();hapusFotoPelanggan(k);saveCache(data);refresh('Pelanggan dihapus');
   }).catch(()=>toast('Error koneksi','error'));
 }
 function toggleSidebar(){
